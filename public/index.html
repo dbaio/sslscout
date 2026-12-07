@@ -587,6 +587,9 @@ tr.detail > td { padding: 0; background: var(--surface-3); border-bottom: 1px so
       <path d="M3.5 13h4.2l1.8 2.8h5l1.8-2.8h4.2"/>
       <path d="M3.5 13 6.4 4.6h11.2L20.5 13v6.4a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1V13Z"/>
     </symbol>
+    <symbol viewBox="0 0 24 24" id="i-info" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="9"/><path d="M12 11v5.4"/><path d="M12 7.7h.01"/>
+    </symbol>
     <symbol viewBox="0 0 24 24" id="i-alert-circle" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
       <circle cx="12" cy="12" r="9"/><path d="M12 7.4v5.2"/><path d="M12 16.4h.01"/>
     </symbol>
@@ -855,6 +858,8 @@ tr.detail > td { padding: 0; background: var(--surface-3); border-bottom: 1px so
         p256_yes: 'Vulnerable',
         p256_no: 'Not vulnerable',
         p256_yes_title: '{subject} uses an ECDSA P-256 key',
+        p256_site_title: 'The CA keys are fine. The site’s own key is ECDSA P-256: outside Chrome’s ' +
+          'rule, but Google recommends moving it off P-256 (to P-384, for example).',
         p256_note_title: 'CA with an ECDSA P-256 key. ',
         p256_note_text: '“{subject}”, in this site’s chain, uses an ECDSA P-256 key. Chrome intends ' +
           'to stop trusting such CA keys on {date} and to show visitors a full-page warning. Replace ' +
@@ -1049,6 +1054,8 @@ tr.detail > td { padding: 0; background: var(--surface-3); border-bottom: 1px so
         p256_yes: 'Vulnerável',
         p256_no: 'Não vulnerável',
         p256_yes_title: '{subject} usa uma chave ECDSA P-256',
+        p256_site_title: 'As chaves das CAs estão ok. A chave do próprio site é ECDSA P-256: fica fora ' +
+          'da regra do Chrome, mas o Google recomenda trocá-la (por P-384, por exemplo).',
         p256_note_title: 'CA com chave ECDSA P-256. ',
         p256_note_text: '“{subject}”, na cadeia deste site, usa uma chave ECDSA P-256. O Chrome ' +
           'pretende deixar de confiar nessas chaves de CA em {date} e mostrar aos visitantes um aviso ' +
@@ -1589,12 +1596,21 @@ tr.detail > td { padding: 0; background: var(--surface-3); border-bottom: 1px so
       expiryStatus: (raw.expiry_status === 'warning' || raw.expiry_status === 'critical')
         ? raw.expiry_status : '',
       p256Subject: isText(raw.p256_ca_subject) ? raw.p256_ca_subject : '',
+      p256Site: siteKeyP256(raw),
       chain: normalizeChain(raw.chain),
       duration: isNumber(raw.duration_ms) ? raw.duration_ms : null,
       attempts: isNumber(raw.attempts) ? raw.attempts : null,
       error: error,
       errorKind: isText(raw.error_kind) ? String(raw.error_kind).toLowerCase() : ''
     };
+  }
+
+  // Whether the site's own key is ECDSA P-256. Reports written before
+  // p256_site_key existed still have the chain, so the answer comes from there.
+  function siteKeyP256(raw) {
+    if (typeof raw.p256_site_key === 'boolean') return raw.p256_site_key;
+    if (!Array.isArray(raw.chain)) return false;
+    return raw.chain.some(function (c) { return c && c.role === 'leaf' && c.key === 'ECDSA P-256'; });
   }
 
   function normalizeChain(raw) {
@@ -1689,8 +1705,9 @@ tr.detail > td { padding: 0; background: var(--surface-3); border-bottom: 1px so
       } else if (field === 'expires') {
         c = compare(dateValue(a), dateValue(b));
       } else if (field === 'p256') {
-        // Ascending puts the vulnerable ones first: they are what needs work.
-        c = compare(a.p256 === true ? 0 : 1, b.p256 === true ? 0 : 1);
+        // Ascending puts the vulnerable ones first, then the ones with only a
+        // P-256 site key to change at the next renewal.
+        c = compare(P256_RANK[p256State(a)], P256_RANK[p256State(b)]);
       } else if (field === 'pq') {
         // Ascending again puts what needs work first: incompatible, then
         // classical, then post-quantum.
@@ -1917,23 +1934,43 @@ tr.detail > td { padding: 0; background: var(--surface-3); border-bottom: 1px so
     frag.appendChild(trDetail);
   }
 
+  var P256_RANK = { ca: 0, site: 1, clean: 2 };
+
+  // 'ca': Chrome's rule applies. 'site': only the site's own key is P-256,
+  // which Google recommends changing but nothing will block. 'clean': no
+  // P-256 anywhere. null: nothing was checked.
+  function p256State(it) {
+    if (it.p256 === null) return null;
+    if (it.p256) return 'ca';
+    return it.p256Site ? 'site' : 'clean';
+  }
+
   /**
-   * Vulnerable or not, nothing more: the badge borrows the palette of the
-   * critical and ok statuses, and the icon keeps it readable without colour.
+   * Vulnerable or not, nothing more, so the label is one of two. The site-key
+   * case keeps "Not vulnerable" (it is) but trades the green check for a
+   * neutral info icon: something to know at the next renewal, not a problem.
+   * Neutral rather than yellow because a P-256 site key is very common, and
+   * yellow on half the fleet would bury the rows that need action. The icon,
+   * not only the colour, tells the three apart.
    */
+  var P256_BADGE = {
+    ca: { palette: 'critical', icon: 'i-warning', text: 'p256_yes' },
+    site: { palette: 'total', icon: 'i-info', text: 'p256_no' },
+    clean: { palette: 'ok', icon: 'i-ok', text: 'p256_no' }
+  };
+
   function buildP256Badge(it) {
-    if (it.p256 === null) return make('span', { cls: 'cell-empty', text: '—' });
-    var affected = it.p256 === true;
-    var attrs = { style: statusVars(affected ? 'critical' : 'ok') };
+    var state = p256State(it);
+    if (state === null) return make('span', { cls: 'cell-empty', text: '—' });
+    var look = P256_BADGE[state];
+    var attrs = { style: statusVars(look.palette) };
     // The subject is remote content; title is an attribute, never markup.
-    if (affected && it.p256Subject) attrs.title = t('p256_yes_title', { subject: it.p256Subject });
+    if (state === 'ca' && it.p256Subject) attrs.title = t('p256_yes_title', { subject: it.p256Subject });
+    if (state === 'site') attrs.title = t('p256_site_title');
     return make('span', {
       cls: 'badge',
       attrs: attrs,
-      children: [
-        icon(affected ? 'i-warning' : 'i-ok', 13),
-        make('span', { text: t(affected ? 'p256_yes' : 'p256_no') })
-      ]
+      children: [icon(look.icon, 13), make('span', { text: t(look.text) })]
     });
   }
 
@@ -2415,6 +2452,7 @@ tr.detail > td { padding: 0; background: var(--surface-3); border-bottom: 1px so
     ['pq_fallback', function (it) { return it.pq === null ? '' : String(it.pqFallback); }],
     ['p256_ca', function (it) { return it.p256 === null ? '' : String(it.p256); }],
     ['p256_ca_subject', function (it) { return it.p256Subject; }],
+    ['p256_site_key', function (it) { return it.p256 === null ? '' : String(it.p256Site); }],
     ['chain', function (it) {
       return it.chain.map(function (c) { return c.role + ': ' + c.subject + ' (' + c.key + ')'; }).join(' | ');
     }],

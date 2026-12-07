@@ -99,7 +99,7 @@ nginx, Apache, GitHub Pages or an object bucket.
 | **Status** | `ok`, `warning`, `critical`, `expired`, `invalid` or `error` (see [`status` values](#status-values)). |
 | **Time left** | Days until the first expiry in the chain. When an intermediate runs out before the site's own certificate, its date is the one counted, with a note saying so. |
 | **Expires on** | When the site's own certificate expires. |
-| **P-256 CA** | *Vulnerable* when the chain goes through a CA with an ECDSA P-256 key, *Not vulnerable* otherwise. See [Chrome and P-256 CA keys](#chrome-and-p-256-ca-keys). |
+| **P-256 CA** | *Vulnerable* (orange) when the chain goes through a CA with an ECDSA P-256 key. *Not vulnerable* otherwise: with a green check when there is no P-256 key at all, or with a blue info icon when only the site's own key is P-256 (outside Chrome's rule, but Google recommends changing it). See [Chrome and P-256 CA keys](#chrome-and-p-256-ca-keys). |
 | **Post-quantum** | *Traffic protected* (with a shield), *No* or *Incompatible*. See [Post-quantum key exchange](#post-quantum-key-exchange). |
 | **Issuer** | The CA that signed the certificate. |
 
@@ -107,8 +107,8 @@ A dash in the P-256 CA or Post-quantum column means nothing was measured:
 the connection failed, or the report comes from a version of SSLScout older
 than the check. The search box also matches the subjects and key types in the
 chain (try `P-256`) and the key exchange (try `MLKEM`), and **Export CSV**
-includes the new fields too: `p256_ca`, `p256_ca_subject`, `chain`,
-`key_exchange`, `post_quantum`, `pq_fallback` and `expiry_status`.
+includes the new fields too: `p256_ca`, `p256_ca_subject`, `p256_site_key`,
+`chain`, `key_exchange`, `post_quantum`, `pq_fallback` and `expiry_status`.
 
 ### Opening a row
 
@@ -831,6 +831,7 @@ and there was no certificate to read):
 | `chain` | array of object | Every certificate of the chain, leaf first: `role` (`leaf`, `intermediate`, `root`), `subject`, `key` (e.g. `ECDSA P-256`, `RSA 2048`) and `expires_at`. It is the chain the verifier built, ending at the root of the local trust store, or what the server sent when verification failed. |
 | `p256_ca` | bool | `true` when the chain goes through a CA with an ECDSA P-256 key, which Chrome intends to stop trusting on 2027-03-15. `false` when it does not; absent when there was no certificate. See [Chrome and P-256 CA keys](#chrome-and-p-256-ca-keys). |
 | `p256_ca_subject` | string | The CA with the P-256 key, when `p256_ca` is `true`. |
+| `p256_site_key` | bool | `true` when the site's own key is ECDSA P-256. Outside Chrome's rule, so it never makes `p256_ca` true or changes a status; Google recommends moving it off P-256 all the same. Absent when there was no certificate. |
 | `expiry_status` | string | Only with `alert_p256_ca` on: the `warning` or `critical` verdict the P-256 failure replaced. The certificate is still running out; the alert says so, and the countdown reminders keep firing. |
 | `metadata_insecure` | bool | `true` when the certificate fields above came from the diagnostic handshake, **without verification** (see below). Absent when the connection was verified successfully. |
 | `error` | string | Readable error message. |
@@ -928,8 +929,8 @@ accepts both: when it finds an array it normalizes it to
 thresholds and no granular states — just re-run `sslscout` and the file is
 rewritten in the v2 schema.
 
-Fields added since (`chain`, `p256_ca`, `p256_ca_subject`, `expiry_status`,
-`key_exchange`, `post_quantum`, `pq_fallback`) are optional within version 2,
+Fields added since (`chain`, `p256_ca`, `p256_ca_subject`, `p256_site_key`,
+`expiry_status`, `key_exchange`, `post_quantum`, `pq_fallback`) are optional within version 2,
 so the schema number did not change. A report written before them still loads,
 with a dash in the columns it has no data for, and an older dashboard simply
 ignores them.
@@ -949,9 +950,11 @@ site's own key.
 SSLScout checks every host for it:
 
 - **Dashboard.** The **P-256 CA** column says *Vulnerable* or *Not
-  vulnerable*. Opening a row lists the whole chain with the key of each
-  certificate and names the CA at fault.
-- **Report.** `p256_ca`, `p256_ca_subject` and `chain` (see
+  vulnerable*, and the icon tells the two kinds of *Not vulnerable* apart: a
+  green check when there is no P-256 key in the chain, a blue info icon when
+  only the site's own key is P-256. Opening a row lists the whole chain with
+  the key of each certificate and names the CA at fault.
+- **Report.** `p256_ca`, `p256_ca_subject`, `p256_site_key` and `chain` (see
   [the fields](#fields-of-each-results-item)).
 - **Alerts are off by default.** The chain still works today, so the check
   changes no status. Pass `-alert-p256-ca` (or set `"alert_p256_ca": true`) to
@@ -1708,6 +1711,15 @@ That is its real chain: on 6 December 2026, google.com was issued by `WE2`,
 an intermediate with an ECDSA P-256 key. Open the row to see the chain. For a
 site you do not run there is nothing to do but watch it change; for your own,
 see [what to do](public/faq.html#p256-fix).
+
+**A site with an ECDSA P-256 key says *Not vulnerable*.**
+Chrome's rule is about the **CA** keys, not the site's own. A site whose
+certificate has a P-256 key but was issued by a P-384 or RSA CA (Let's
+Encrypt's `YE1`, say) keeps working after 15 March 2027, so it is not
+vulnerable. The blue info icon instead of the green check is the reminder
+that Google recommends moving the site key off P-256 anyway; the easiest
+moment is the next renewal. With certbot, for example:
+`--key-type ecdsa --elliptic-curve secp384r1`.
 
 **A host shows *Incompatible* in the Post-quantum column.**
 It only completed the handshake once ML-KEM was withdrawn, twice in a row.

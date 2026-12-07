@@ -387,9 +387,41 @@ func TestP256CAInTheJSON(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, absent := range []string{`"p256_ca"`, `"chain"`} {
+	for _, absent := range []string{`"p256_ca"`, `"p256_site_key"`, `"chain"`} {
 		if strings.Contains(string(out), absent) {
 			t.Errorf("JSON %s should not contain %s with no certificate", out, absent)
 		}
+	}
+}
+
+// TestP256SiteKey: the site's own key is reported apart from the CA rule, so
+// a P-256 leaf under a P-384 CA is "not vulnerable" and still visible.
+func TestP256SiteKey(t *testing.T) {
+	now := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
+	root := issue(t, "Root P-384", elliptic.P384(), nil, true, now)
+	ca384 := issue(t, "CA P-384", elliptic.P384(), root, true, now)
+	ca256 := issue(t, "CA P-256", elliptic.P256(), root, true, now)
+	cases := []struct {
+		name     string
+		chain    []*node
+		wantCA   bool
+		wantSite bool
+	}{
+		{"site key P-256 under a P-384 CA", []*node{issue(t, "a.example.test", elliptic.P256(), ca384, false, now), ca384, root}, false, true},
+		{"everything P-384", []*node{issue(t, "b.example.test", elliptic.P384(), ca384, false, now), ca384, root}, false, false},
+		{"P-256 CA and site key", []*node{issue(t, "c.example.test", elliptic.P256(), ca256, false, now), ca256, root}, true, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			chain := certs(tc.chain...)
+			var r Result
+			r.applyKeys(tls.ConnectionState{PeerCertificates: chain, VerifiedChains: [][]*x509.Certificate{chain}})
+			if r.P256CA == nil || *r.P256CA != tc.wantCA {
+				t.Errorf("p256_ca = %v, want %v", r.P256CA, tc.wantCA)
+			}
+			if r.P256SiteKey == nil || *r.P256SiteKey != tc.wantSite {
+				t.Errorf("p256_site_key = %v, want %v", r.P256SiteKey, tc.wantSite)
+			}
+		})
 	}
 }

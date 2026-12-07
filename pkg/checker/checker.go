@@ -78,6 +78,10 @@ type Result struct {
 	// apart in the JSON. P256CASubject names the CA when it is true.
 	P256CA        *bool  `json:"p256_ca,omitempty"`
 	P256CASubject string `json:"p256_ca_subject,omitempty"`
+	// P256SiteKey says whether the site's own key is ECDSA P-256. That is
+	// outside Chrome's rule, which is about CA keys, but Google recommends
+	// moving server keys off P-256 too. A pointer, like P256CA.
+	P256SiteKey *bool `json:"p256_site_key,omitempty"`
 	// MetadataInsecure marks that the certificate fields above came from a
 	// handshake WITHOUT verification (the golden-rule diagnostic pass), not
 	// from the verified connection. They are data to investigate the problem,

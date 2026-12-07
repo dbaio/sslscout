@@ -39,7 +39,7 @@
   --ok-bg: #e3f6ea;       --ok-fg: #0d5c34;       --ok-color: #16a34a;
   --warning-bg: #fdf1d8;  --warning-fg: #7a4a05;  --warning-color: #d97706;
   --critical-bg: #fde9dd; --critical-fg: #8a300f; --critical-color: #ea580c;
-  --total-color: #2563eb;
+  --total-bg: #e6edff;    --total-fg: #17347e;    --total-color: #2563eb;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -59,7 +59,7 @@
     --ok-bg: #12351f;       --ok-fg: #86e5ad;       --ok-color: #34d17c;
     --warning-bg: #3a2b0c;  --warning-fg: #f6cd6f;  --warning-color: #f0ad2a;
     --critical-bg: #40230f; --critical-fg: #ffb48a; --critical-color: #fb7f3f;
-    --total-color: #6ea8fe;
+    --total-bg: #17263f;    --total-fg: #a8c8ff;    --total-color: #6ea8fe;
   }
 }
 :root[data-theme="dark"] {
@@ -79,7 +79,7 @@
   --ok-bg: #12351f;       --ok-fg: #86e5ad;       --ok-color: #34d17c;
   --warning-bg: #3a2b0c;  --warning-fg: #f6cd6f;  --warning-color: #f0ad2a;
   --critical-bg: #40230f; --critical-fg: #ffb48a; --critical-color: #fb7f3f;
-  --total-color: #6ea8fe;
+  --total-bg: #17263f;    --total-fg: #a8c8ff;    --total-color: #6ea8fe;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -168,6 +168,10 @@ blockquote cite { display: block; margin-top: 6px; font-size: 13px; font-style: 
 .badge.yes {
   background: var(--critical-bg); color: var(--critical-fg);
   border: 1px solid color-mix(in srgb, var(--critical-color) 35%, transparent);
+}
+.badge.info {
+  background: var(--total-bg); color: var(--total-fg);
+  border: 1px solid color-mix(in srgb, var(--total-color) 35%, transparent);
 }
 .badge.no {
   background: var(--ok-bg); color: var(--ok-fg);
@@ -324,18 +328,28 @@ h3.q:target, .topic > h2:target { color: var(--accent); }
       <li>
         <strong>Not your own key.</strong> A site certificate with a P-256 key
         issued by a P-384 or RSA CA is not affected. Google still asks
-        operators to move server keys off P-256, and the dashboard points it
-        out in the chain listing.
+        operators to move server keys off P-256, so the column marks it with
+        an info icon instead of the green check, and the chain listing says
+        why. With certbot, for example, <code>--key-type ecdsa
+        --elliptic-curve secp384r1</code> asks for a P-384 key.
       </li>
       <li><strong>Not RSA or P-384.</strong> The rule names ECDSA P-256 and nothing else.</li>
     </ul>
 
     <h3 class="q" data-anchor="p256-how">How does SSLScout decide a site is vulnerable?</h3>
     <p>
-      The column shows <span class="badge yes">Vulnerable</span> or
-      <span class="badge no">Not vulnerable</span>; a dash means there was no
-      certificate to look at. Opening a row lists the whole chain with the key
-      of each certificate, and names the CA when one is the problem.
+      The column shows one of three badges; a dash means there was no
+      certificate to look at.
+    </p>
+    <ul>
+      <li><span class="badge yes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5 2.5 20h19L12 3.5Z"/><path d="M12 10v4.5"/><path d="M12 17.4v.1"/></svg>Vulnerable</span>: the chain goes through a CA with an ECDSA P-256 key. Chrome's rule applies.</li>
+      <li><span class="badge info"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.4"/><path d="M12 7.7h.01"/></svg>Not vulnerable</span>: the CAs are fine, but the site's own key is ECDSA P-256. Nothing will block it; Google recommends changing it, which is easiest at the next renewal.</li>
+      <li><span class="badge no"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.6 2.6L16 9"/></svg>Not vulnerable</span>: no ECDSA P-256 key anywhere in the chain.</li>
+    </ul>
+    <p>
+      The icon, not only the colour, tells them apart. Opening a row lists the
+      whole chain with the key of each certificate, and names the CA when one
+      is the problem.
     </p>
     <ul>
       <li>
@@ -621,18 +635,28 @@ h3.q:target, .topic > h2:target { color: var(--accent); }
         <strong>Não a chave do próprio site.</strong> Um certificado de site
         com chave P-256 emitido por uma CA P-384 ou RSA não é afetado. Mesmo
         assim, o Google pede que os operadores tirem as chaves dos servidores
-        do P-256, e o dashboard avisa disso na listagem da cadeia.
+        do P-256, então a coluna marca esse caso com um ícone de informação no
+        lugar do ✓ verde, e a listagem da cadeia explica o motivo. Com o
+        certbot, por exemplo, <code>--key-type ecdsa --elliptic-curve
+        secp384r1</code> pede uma chave P-384.
       </li>
       <li><strong>Não RSA nem P-384.</strong> A regra cita ECDSA P-256 e mais nada.</li>
     </ul>
 
     <h3 class="q" data-anchor="p256-how">Como o SSLScout decide que um site está vulnerável?</h3>
     <p>
-      A coluna mostra <span class="badge yes">Vulnerável</span> ou
-      <span class="badge no">Não vulnerável</span>; um traço quer dizer que não
-      havia certificado para analisar. Ao abrir uma linha, aparece a cadeia
-      inteira com a chave de cada certificado, e o nome da CA quando é ela o
-      problema.
+      A coluna mostra um de três selos; um traço quer dizer que não havia
+      certificado para analisar.
+    </p>
+    <ul>
+      <li><span class="badge yes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5 2.5 20h19L12 3.5Z"/><path d="M12 10v4.5"/><path d="M12 17.4v.1"/></svg>Vulnerável</span>: a cadeia passa por uma CA com chave ECDSA P-256. A regra do Chrome vale.</li>
+      <li><span class="badge info"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.4"/><path d="M12 7.7h.01"/></svg>Não vulnerável</span>: as CAs estão ok, mas a chave do próprio site é ECDSA P-256. Nada vai bloqueá-lo; o Google recomenda trocá-la, e o mais fácil é na próxima renovação.</li>
+      <li><span class="badge no"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.6 2.6L16 9"/></svg>Não vulnerável</span>: nenhuma chave ECDSA P-256 na cadeia.</li>
+    </ul>
+    <p>
+      O ícone, não só a cor, diferencia os três. Ao abrir uma linha, aparece a
+      cadeia inteira com a chave de cada certificado, e o nome da CA quando é
+      ela o problema.
     </p>
     <ul>
       <li>

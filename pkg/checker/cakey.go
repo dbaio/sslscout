@@ -73,6 +73,8 @@ func (r *Result) applyKeys(state tls.ConnectionState) {
 	if affected {
 		r.P256CASubject = subjectName(ca)
 	}
+	site := isP256(chain[0])
+	r.P256SiteKey = &site
 }
 
 // applyP256Policy turns an affected chain into a failure, but only when the
