@@ -113,16 +113,30 @@ func line(p i18n.Printer, r checker.Result) string {
 	case checker.StatusExpired:
 		return p.LineExpired(r.Domain, -r.DaysRemaining, date)
 	case checker.StatusInvalid:
+		if r.ErrorKind == checker.KindP256CA {
+			distrust := p.Date(checker.P256CADistrustAt)
+			if r.ExpiryStatus != "" {
+				// One status, two problems. The expiry leads because it is
+				// the nearer deadline; dropping it would leave a certificate
+				// running out with nobody told.
+				return expiring(p, r, date) + p.AndP256CA(r.P256CASubject, distrust)
+			}
+			return p.LineP256CA(r.Domain, r.P256CASubject, distrust)
+		}
 		return p.LineInvalid(r.Domain, string(r.ErrorKind), r.Subject)
 	default: // critical / warning
-		// When the chain is what is running out, saying "expires in 4 days"
-		// about a leaf that has 200 left sends the reader to renew the wrong
-		// certificate.
-		if r.ChainExpiresAt != nil && r.ChainDaysRemaining != nil {
-			return p.LineExpiringChain(r.Domain, *r.ChainDaysRemaining, p.Date(*r.ChainExpiresAt), r.ChainSubject)
-		}
-		return p.LineExpiring(r.Domain, r.DaysRemaining, date)
+		return expiring(p, r, date)
 	}
+}
+
+// expiring is the countdown line of a certificate that is still valid.
+func expiring(p i18n.Printer, r checker.Result, date string) string {
+	// When the chain is what is running out, saying "expires in 4 days" about
+	// a leaf that has 200 left sends the reader to renew the wrong certificate.
+	if r.ChainExpiresAt != nil && r.ChainDaysRemaining != nil {
+		return p.LineExpiringChain(r.Domain, *r.ChainDaysRemaining, p.Date(*r.ChainExpiresAt), r.ChainSubject)
+	}
+	return p.LineExpiring(r.Domain, r.DaysRemaining, date)
 }
 
 // Subject builds the title used as the e-mail subject and the card title.

@@ -62,6 +62,7 @@ services:
     volumes:
       - public:/usr/share/nginx/html:ro
       - ../../public/index.html:/usr/share/nginx/html/index.html:ro
+      - ../../public/faq.html:/usr/share/nginx/html/faq.html:ro
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
     security_opt:
       - no-new-privileges:true

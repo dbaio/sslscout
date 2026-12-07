@@ -10,6 +10,24 @@ e-mail (SMTP) when a certificate is close to expiring, has already expired or
 could not be verified. A single-file static dashboard (`public/index.html`)
 reads that JSON and shows the state of the fleet.
 
+Every check looks at more than the expiry date:
+
+- **Expiry of the whole chain.** The site's certificate and every intermediate
+  above it: when an intermediate runs out first, that is the deadline the
+  thresholds and the countdown use.
+- **Verification.** Hostname, trust chain and validity window. When
+  verification fails, the certificate is still read, for diagnosis, and
+  flagged as unverified.
+- **Chrome's P-256 CA rule.** Whether the chain goes through a certification
+  authority with an ECDSA P-256 key, which Chrome intends to stop trusting on
+  15 March 2027. Reported by default, alerted on request. See
+  [Chrome and P-256 CA keys](#chrome-and-p-256-ca-keys).
+- **Post-quantum key exchange.** Whether the connection negotiates
+  `X25519MLKEM768`, which protects recorded traffic from being decrypted later
+  by a quantum computer, and whether a server breaks when it is offered. See
+  [Post-quantum key exchange](#post-quantum-key-exchange).
+- **STARTTLS** for SMTP, IMAP, POP3, LDAP and PostgreSQL, besides implicit TLS.
+
 Both the dashboard and the alerts are translatable. They ship in English and
 also come with Brazilian Portuguese — see [Languages](#languages-i18n).
 
@@ -32,6 +50,8 @@ installing anything. It is a preview of the interface only, not a service; see
 - [Languages (i18n)](#languages-i18n)
 - [Format of `domains.txt`](#format-of-domainstxt)
 - [Format of `report.json`](#format-of-reportjson)
+- [Chrome and P-256 CA keys](#chrome-and-p-256-ca-keys)
+- [Post-quantum key exchange](#post-quantum-key-exchange)
 - [Serving the dashboard](#serving-the-dashboard)
 - [Docker](#docker)
 - [Scheduling](#scheduling)
@@ -46,11 +66,13 @@ installing anything. It is a preview of the interface only, not a service; see
 
 ## Dashboard
 
-<!-- To refresh this screenshot: `make serve`, open http://localhost:8080 and
-     save the capture over docs/dashboard.png. Use the example domains.txt —
-     a real list would publish your network surface here. -->
+<!-- To refresh these screenshots: `make serve` with the example domains.txt
+     (a real list would publish your network surface here), open
+     http://localhost:8080 in English with the dark theme, 1232 px wide.
+     docs/dashboard.png is the page as it loads; docs/dashboard-detail.png has
+     the google.com row open, cropped to the table. -->
 
-![The SSLScout dashboard: summary cards per state, and the monitored certificates ordered by time left, worst first](docs/dashboard.png)
+![The SSLScout dashboard: summary cards per state, then the monitored certificates ordered by time left, with the P-256 CA and post-quantum columns](docs/dashboard.png)
 
 The dashboard is a single file, `public/index.html`, with no CDN, no remote
 fonts and no external request whatsoever: it works offline, and the only thing
@@ -68,6 +90,48 @@ direction. All of it happens in the browser, so the ordering inside
 
 Because it is a static file, anything can serve it: the built-in `-serve` mode,
 nginx, Apache, GitHub Pages or an object bucket.
+
+### Reading the table
+
+| Column | What it shows |
+| --- | --- |
+| **Domain** | `host:port`. Click it to open everything that was read for it. |
+| **Status** | `ok`, `warning`, `critical`, `expired`, `invalid` or `error` (see [`status` values](#status-values)). |
+| **Time left** | Days until the first expiry in the chain. When an intermediate runs out before the site's own certificate, its date is the one counted, with a note saying so. |
+| **Expires on** | When the site's own certificate expires. |
+| **P-256 CA** | *Vulnerable* when the chain goes through a CA with an ECDSA P-256 key, *Not vulnerable* otherwise. See [Chrome and P-256 CA keys](#chrome-and-p-256-ca-keys). |
+| **Post-quantum** | *Traffic protected* (with a shield), *No* or *Incompatible*. See [Post-quantum key exchange](#post-quantum-key-exchange). |
+| **Issuer** | The CA that signed the certificate. |
+
+A dash in the P-256 CA or Post-quantum column means nothing was measured:
+the connection failed, or the report comes from a version of SSLScout older
+than the check. The search box also matches the subjects and key types in the
+chain (try `P-256`) and the key exchange (try `MLKEM`), and **Export CSV**
+includes the new fields too: `p256_ca`, `p256_ca_subject`, `chain`,
+`key_exchange`, `post_quantum`, `pq_fallback` and `expiry_status`.
+
+### Opening a row
+
+![The google.com row open: an orange note naming the CA with a P-256 key, the X25519MLKEM768 key exchange with a line saying the certificate is not covered, and the chain with the key of each certificate](docs/dashboard-detail.png)
+
+Clicking a domain opens the details. The capture above is google.com on
+6 December 2026, from the example `domains.txt`:
+
+- **Notes on top**, only when there is something to act on: a CA with a P-256
+  key (orange), a server that fails the post-quantum handshake (yellow), or
+  certificate data that came from an unverified handshake (yellow).
+- **Certificate and handshake:** issuer, subject, serial number, TLS version,
+  cipher suite and **key exchange**. When the key exchange is post-quantum, a
+  line under it says what that does not cover: the certificate, which still
+  uses a classical key (here ECDSA P-256).
+- **The chain**, site first, with the key of each certificate. A CA key on
+  ECDSA P-256 is highlighted. A site key on P-256 gets a hint instead: it is
+  outside Chrome's rule, but Google recommends moving off it too.
+- **The SANs** and, when something failed, the raw error message.
+
+Each note has a **Learn more** link to the matching question of the FAQ,
+[`public/faq.html`](public/faq.html), which ships next to the dashboard in
+English and Portuguese, and makes no external request either.
 
 ### Live preview
 
@@ -97,7 +161,9 @@ takes about a minute.
 
 ## Requirements
 
-- **Go 1.21 or newer** to build (that is the version declared in `go.mod`).
+- **Go 1.25 or newer** to build (that is the version declared in `go.mod`).
+  An older `go` command downloads 1.25 by itself, unless `GOTOOLCHAIN=local`
+  is set. See [why 1.25](#why-gomod-asks-for-go-125).
 - No external dependencies: there is no `go.sum`, no vendoring, no third-party
   library.
 - Outbound TCP to the ports of the monitored domains (usually 443).
@@ -171,6 +237,16 @@ go build ./cmd/sslscout
 # then browse to http://localhost:8080
 ```
 
+Each target gets one line. The P-256 and post-quantum notes only show up when
+there is something to say. Part of a real run against the example
+`domains.txt`, on 6 December 2026:
+
+```
+  ok        google.com:443 — 50 day(s), expires on 2027-01-26; P-256 CA key "WE2" (Chrome distrust 2027-03-15); post-quantum key exchange (X25519MLKEM768)
+  ok        github.com:443 — 51 day(s), expires on 2027-01-27; P-256 CA key "Sectigo Public Server Authentication CA DV E36" (Chrome distrust 2027-03-15)
+  ok        smtp.fastmail.com:465 — 65 day(s), expires on 2027-02-11; post-quantum key exchange (X25519MLKEM768)
+```
+
 If you just want to see the report once, with no notifications and no server:
 
 ```sh
@@ -206,6 +282,7 @@ sslscout [flags]
 | `-serve` | string | (empty) | After checking, serves the report directory on this address (e.g. `:8080`). |
 | `-interval` | duration | `0` | Re-runs the check on this interval. `0` runs once. |
 | `-fail-on` | string | `none` | Exits non-zero if any result is at this level or worse: `none`, `warning`, `critical`, `invalid`, `error`. |
+| `-alert-p256-ca` | bool | `false` | Treats a chain that goes through a CA with an ECDSA P-256 key as `invalid`, so it alerts and counts for `-fail-on`. Off, the check is only reported. Overrides `alert_p256_ca`. See [Chrome and P-256 CA keys](#chrome-and-p-256-ca-keys). |
 | `-quiet` | bool | `false` | Suppresses the informational output. |
 | `-version` | bool | `false` | Prints the version and exits. |
 
@@ -269,6 +346,7 @@ which are secrets.
   "timeout_seconds": 10,
   "concurrency": 20,
   "retries": 3,
+  "alert_p256_ca": false,
   "language": "en",
   "dashboard_url": "",
   "slack_webhook_url": "",
@@ -297,6 +375,7 @@ which are secrets.
 | `retries` | int | `3` | Attempts per domain on transient failures. Equivalent to `-retries`. |
 | `state_file` | string | `"state.json"` | Where the alert history is kept. Empty disables the de-duplication. Equivalent to `-state`. |
 | `repeat_hours` | int | `24` | How long an unchanged problem stays quiet. `0` never repeats it. Equivalent to `-repeat`. |
+| `alert_p256_ca` | bool | `false` | Treats a chain with an ECDSA P-256 CA key as `invalid` (alerts, `-fail-on`). Off, it is only reported. Equivalent to `-alert-p256-ca`. |
 | `language` | string | `"en"` | Language of the notifications: `en` or `pt-BR`. Equivalent to `-lang`. |
 | `dashboard_url` | string | `""` | Public URL where the report is published. When set, alerts end with a link to it. Empty omits the line. Equivalent to `-dashboard-url`. |
 | `slack_webhook_url` | string | `""` | Slack incoming webhook. Empty disables the channel. |
@@ -575,13 +654,13 @@ The report is rewritten in full on every run, at the `-out` path (by default
 ```json
 {
   "schema_version": 2,
-  "generated_at": "2026-09-05T00:51:49.072652Z",
-  "duration_ms": 833,
+  "generated_at": "2026-12-07T02:30:50.137579Z",
+  "duration_ms": 13008,
   "alert_threshold_days": 15,
   "critical_threshold_days": 7,
   "summary": {
-    "total": 5,
-    "ok": 2,
+    "total": 7,
+    "ok": 4,
     "warning": 0,
     "critical": 0,
     "expired": 1,
@@ -590,25 +669,50 @@ The report is rewritten in full on every run, at the `-out` path (by default
   },
   "results": [
     {
-      "domain": "github.com:443",
-      "host": "github.com",
+      "domain": "google.com:443",
+      "host": "google.com",
       "port": 443,
       "status": "ok",
       "valid": true,
-      "expires_at": "2026-11-29T23:59:59Z",
-      "issued_at": "2026-09-01T00:00:00Z",
-      "days_remaining": 85,
-      "subject": "github.com",
-      "issuer": "Sectigo Public Server Authentication CA DV E36",
-      "serial_number": "a59ebdb596751db7f5c095079613953c",
+      "expires_at": "2027-01-26T08:26:49Z",
+      "issued_at": "2026-11-03T08:26:50Z",
+      "days_remaining": 50,
+      "subject": "*.google.com",
+      "issuer": "WE2",
+      "serial_number": "53101251087ffc4309f27d0b33c202aa",
       "dns_names": [
-        "github.com",
-        "www.github.com"
+        "*.google.com",
+        "*.admin.google.com",
+        "*.appengine.google.com"
       ],
       "tls_version": "TLS 1.3",
       "cipher_suite": "TLS_AES_128_GCM_SHA256",
-      "checked_at": "2026-09-05T00:51:48.239286Z",
-      "duration_ms": 89,
+      "key_exchange": "X25519MLKEM768",
+      "post_quantum": true,
+      "chain": [
+        {
+          "role": "leaf",
+          "subject": "*.google.com",
+          "key": "ECDSA P-256",
+          "expires_at": "2027-01-26T08:26:49Z"
+        },
+        {
+          "role": "intermediate",
+          "subject": "WE2",
+          "key": "ECDSA P-256",
+          "expires_at": "2029-02-20T14:00:00Z"
+        },
+        {
+          "role": "root",
+          "subject": "GTS Root R4",
+          "key": "ECDSA P-384",
+          "expires_at": "2036-06-22T00:00:00Z"
+        }
+      ],
+      "p256_ca": true,
+      "p256_ca_subject": "WE2",
+      "checked_at": "2026-12-07T02:30:37.130476Z",
+      "duration_ms": 123,
       "attempts": 1
     },
     {
@@ -619,7 +723,7 @@ The report is rewritten in full on every run, at the `-out` path (by default
       "valid": false,
       "expires_at": "2015-04-12T23:59:59Z",
       "issued_at": "2015-04-09T00:00:00Z",
-      "days_remaining": -4164,
+      "days_remaining": -4257,
       "subject": "*.badssl.com",
       "issuer": "COMODO RSA Domain Validation Secure Server CA",
       "serial_number": "4ae79549fa9abe3f100f17a478e16909",
@@ -629,22 +733,52 @@ The report is rewritten in full on every run, at the `-out` path (by default
       ],
       "tls_version": "TLS 1.2",
       "cipher_suite": "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+      "key_exchange": "P-256",
+      "post_quantum": false,
+      "chain": [
+        {
+          "role": "leaf",
+          "subject": "*.badssl.com",
+          "key": "RSA 2048",
+          "expires_at": "2015-04-12T23:59:59Z"
+        },
+        {
+          "role": "intermediate",
+          "subject": "COMODO RSA Domain Validation Secure Server CA",
+          "key": "RSA 2048",
+          "expires_at": "2029-02-11T23:59:59Z"
+        },
+        {
+          "role": "intermediate",
+          "subject": "COMODO RSA Certification Authority",
+          "key": "RSA 4096",
+          "expires_at": "2020-05-30T10:48:38Z"
+        }
+      ],
+      "p256_ca": false,
       "metadata_insecure": true,
-      "checked_at": "2026-09-05T00:51:48.239289Z",
-      "duration_ms": 833,
+      "checked_at": "2026-12-07T02:30:37.1305Z",
+      "duration_ms": 6268,
       "attempts": 1,
-      "error": "tls: failed to verify certificate: x509: certificate has expired or is not yet valid: \"*.badssl.com\" certificate is expired",
+      "error": "tls: failed to verify certificate: x509: certificate has expired or is not yet valid: “*.badssl.com” certificate is expired",
       "error_kind": "expired"
     }
   ]
 }
 ```
 
-This is a real excerpt from a five-domain run, with `results` cut down to two
-items so it fits here — which is why the `summary` counts do not match what is
-listed. The first item passed verification, the second did not. Notice that
-`error` and `error_kind` **do not appear** on the healthy item, and that the
-certificate fields of the broken one come with `metadata_insecure`.
+This is a real excerpt from a run against the example `domains.txt` on
+6 December 2026, with `results` cut down to two items so it fits here (which
+is why the `summary` counts do not match what is listed) and the 66 SANs of
+google.com cut down to three. The first item passed verification, the second
+did not. Notice that:
+
+- `error` and `error_kind` **do not appear** on the healthy item, and the
+  certificate fields of the broken one come with `metadata_insecure`;
+- google.com goes through a CA with a P-256 key (`p256_ca`, and `WE2` in
+  `chain`), and negotiated a post-quantum key exchange (`post_quantum`);
+- the expired certificate still has its `chain` and `key_exchange`: they come
+  from the same diagnostic handshake as the rest of its fields.
 
 ### Envelope fields
 
@@ -688,9 +822,16 @@ and there was no certificate to read):
 | `dns_names` | array of string | DNS SANs of the certificate. |
 | `tls_version` | string | Negotiated version, e.g. `TLS 1.3`. |
 | `cipher_suite` | string | Negotiated cipher. |
+| `key_exchange` | string | The key exchange the handshake settled on, e.g. `X25519MLKEM768`, `X25519`, `P-256`, or `RSA` for a TLS 1.2 RSA key exchange. |
+| `post_quantum` | bool | `true` when that key exchange uses ML-KEM, so traffic recorded today cannot be decrypted later by a quantum computer. Says nothing about the certificate. See [Post-quantum key exchange](#post-quantum-key-exchange). |
+| `pq_fallback` | bool | `true` when the server only completed the handshake once ML-KEM was withdrawn, twice in a row. Browsers that offer ML-KEM, as Chrome does, may fail on it. |
 | `chain_expires_at` | string (RFC 3339) | `NotAfter` of the intermediate that expires first — present **only** when that date falls before the leaf's. |
 | `chain_days_remaining` | int | Days until that date. It is this number, not `days_remaining`, that the thresholds compared. |
 | `chain_subject` | string | Which certificate in the chain it is. |
+| `chain` | array of object | Every certificate of the chain, leaf first: `role` (`leaf`, `intermediate`, `root`), `subject`, `key` (e.g. `ECDSA P-256`, `RSA 2048`) and `expires_at`. It is the chain the verifier built, ending at the root of the local trust store, or what the server sent when verification failed. |
+| `p256_ca` | bool | `true` when the chain goes through a CA with an ECDSA P-256 key, which Chrome intends to stop trusting on 2027-03-15. `false` when it does not; absent when there was no certificate. See [Chrome and P-256 CA keys](#chrome-and-p-256-ca-keys). |
+| `p256_ca_subject` | string | The CA with the P-256 key, when `p256_ca` is `true`. |
+| `expiry_status` | string | Only with `alert_p256_ca` on: the `warning` or `critical` verdict the P-256 failure replaced. The certificate is still running out; the alert says so, and the countdown reminders keep firing. |
 | `metadata_insecure` | bool | `true` when the certificate fields above came from the diagnostic handshake, **without verification** (see below). Absent when the connection was verified successfully. |
 | `error` | string | Readable error message. |
 | `error_kind` | string | Error classification (table below). |
@@ -741,7 +882,7 @@ Evaluated in this order of precedence — the first one that applies wins:
 | --- | --- | --- |
 | `error` | Network, DNS, timeout or refused-connection failure, or the server presented no certificate at all. There is no certificate metadata to report. | `false` |
 | `expired` | The certificate was read successfully, but its `NotAfter` has passed. `days_remaining` is negative. | `false` |
-| `invalid` | The certificate was read, but verification failed for another reason: hostname mismatch, untrusted chain, or not yet in effect. | `false` |
+| `invalid` | The certificate was read, but verification failed for another reason: hostname mismatch, untrusted chain, or not yet in effect. Also used, only when `alert_p256_ca` is on, for a chain that verified but goes through a CA with an ECDSA P-256 key. | `false` |
 | `critical` | Verification OK and `days_remaining <= critical_threshold_days`. | `true` |
 | `warning` | Verification OK and `days_remaining <= alert_threshold_days`. | `true` |
 | `ok` | Verification OK and the deadline is above the thresholds. | `true` |
@@ -762,6 +903,7 @@ A closed vocabulary — no other value appears in the report:
 | `no_certificate` | The server completed the connection but presented no certificate. |
 | `protocol` | TLS protocol error (incompatible version, malformed handshake, a service that does not speak TLS on that port). |
 | `other` | Any other failure that does not fit the ones above. |
+| `p256_ca` | Only with `alert_p256_ca` on: the chain verified, but goes through a CA with an ECDSA P-256 key. |
 
 ### Why `expired` and `invalid` still carry certificate data
 
@@ -785,6 +927,152 @@ accepts both: when it finds an array it normalizes it to
 `{"schema_version": 1, "results": [...]}`. v1 reports have no summary, no
 thresholds and no granular states — just re-run `sslscout` and the file is
 rewritten in the v2 schema.
+
+Fields added since (`chain`, `p256_ca`, `p256_ca_subject`, `expiry_status`,
+`key_exchange`, `post_quantum`, `pq_fallback`) are optional within version 2,
+so the schema number did not change. A report written before them still loads,
+with a dash in the columns it has no data for, and an older dashboard simply
+ignores them.
+
+---
+
+## Chrome and P-256 CA keys
+
+On 3 December 2026 the Chrome Security Team
+[announced](https://blog.google/security/keeping-https-connections-safe-in-chrome/)
+that, as of **March 15, 2027**, Chrome intends to stop trusting certification
+authority keys that use ECDSA P-256, and to show a full-page warning on any
+site whose certificate chains to one. The rule is about **CA keys**, the
+intermediate that signed your certificate and the CAs above it, not about the
+site's own key.
+
+SSLScout checks every host for it:
+
+- **Dashboard.** The **P-256 CA** column says *Vulnerable* or *Not
+  vulnerable*. Opening a row lists the whole chain with the key of each
+  certificate and names the CA at fault.
+- **Report.** `p256_ca`, `p256_ca_subject` and `chain` (see
+  [the fields](#fields-of-each-results-item)).
+- **Alerts are off by default.** The chain still works today, so the check
+  changes no status. Pass `-alert-p256-ca` (or set `"alert_p256_ca": true`) to
+  turn an affected chain into `invalid` / `p256_ca`. It is then alerted like
+  any invalid certificate and counts for `-fail-on invalid`. If the
+  certificate is also about to expire, the alert leads with the expiry and
+  names the P-256 CA after it, the `warning`/`critical` verdict is kept in
+  `expiry_status`, and the 30/14/7/3/1-day reminders keep firing as they would
+  without the option.
+
+A host counts as vulnerable when **every** path the verifier built goes through
+a P-256 CA key. The issuing intermediate is in every path, so a P-256 issuer
+always counts, while a P-256 cross-sign next to a P-384 or RSA path does not.
+Chrome builds paths against its own root store, and SSLScout uses the system's,
+so an unusual cross-signed chain is worth confirming in Chrome itself.
+
+### What the alert says
+
+With the alert on, the example run above would have reported google.com like
+this, in each language:
+
+```
+en     google.com:443 — its chain goes through a CA with an ECDSA P-256 key ("WE2"); Chrome intends to stop trusting it on 2027-03-15
+pt-BR  google.com:443 — a cadeia passa por uma CA com chave ECDSA P-256 ("WE2"); o Chrome pretende deixar de confiar nela em 15/03/2027
+```
+
+When the same certificate is also about to expire, the expiry comes first and
+the CA is named after it, so neither problem hides the other:
+
+```
+example.com:443 — expires in 4 days, on 2026-12-10; and its chain goes through a CA with an ECDSA P-256 key ("Example ECC CA"), which Chrome intends to stop trusting on 2027-03-15
+```
+
+Sites you do not run, like google.com and github.com in the example list, are
+worth watching rather than alerting on: the fix is their CA's to make. That is
+why the alert is opt-in.
+
+The dashboard links to the FAQ, [`public/faq.html`](public/faq.html), in
+English and Portuguese, which explains the rule, what the result means and
+what to do: get a certificate from a CA that does not use a P-256 key (Google
+suggests, ideally, a CNSA 1.0 compliant one), and move your own key off P-256
+as well.
+The date lives in `checker.P256CADistrustAt` and in `P256_DISTRUST_DATE` in
+the dashboard, if Google ever moves it.
+
+---
+
+## Post-quantum key exchange
+
+A quantum computer large enough to break today's public-key cryptography does
+not exist yet. The worry is traffic recorded now and decrypted once one does
+("harvest now, decrypt later"). The defense is a post-quantum **key
+exchange**: the hybrid `X25519MLKEM768` mixes the classical X25519 with ML-KEM
+(FIPS 203), and the session stays safe as long as either one holds. Chrome,
+Firefox and Cloudflare already use it.
+
+SSLScout offers it the way Chrome does, and records what the server picked:
+
+- **Dashboard.** The **Post-quantum** column says *Traffic protected* (with a
+  shield), *No*, or *Incompatible*. Hovering shows the key exchange; opening
+  the row shows it in full, with a reminder that the certificate is not
+  covered and a link to the [FAQ](public/faq.html#pq-limits).
+- **Report.** `key_exchange`, `post_quantum` and `pq_fallback` (see
+  [the fields](#fields-of-each-results-item)).
+- **CLI.** The line of a host ends with `post-quantum key exchange (...)` or
+  `fails the post-quantum handshake (...)`. Classical hosts get nothing extra.
+- **No alerts and no status change.** Classical is still the norm.
+
+In the example run, google.com and smtp.fastmail.com (on both ports)
+negotiated `X25519MLKEM768`; github.com and the three badssl.com hosts did not,
+the last ones because they only speak TLS 1.2, which has no post-quantum key
+exchange at all.
+
+What it does **not** measure is the certificate. Post-quantum certificates
+(ML-DSA, Merkle Tree Certificates) are not in the public web yet, so every
+certificate today is classical. *Traffic protected* covers the
+confidentiality of the session, not who the server is: with a large quantum
+computer, an attacker could still, in theory, impersonate the site in real
+time. That is why the label says *traffic*, and why the FAQ spends a question
+on it.
+
+### Incompatible servers
+
+Offering ML-KEM makes the first handshake message about a kilobyte larger, and
+it no longer fits in one packet. Some servers, load balancers and firewalls
+cannot take that and drop the connection or answer with an alert; Chrome ran
+into them when it turned the hybrid on. So when a handshake that offered
+ML-KEM dies, the next attempt goes without it. If that works, SSLScout tries
+ML-KEM once more to rule out a blip; if it fails again, the host is marked
+`pq_fallback` (*Incompatible*), and the rest of the report comes from the
+classical handshake. The retry without ML-KEM happens even with `-retries 1`.
+A host that is down costs no extra attempt: a refused or unreachable
+connection never gets as far as the handshake.
+
+An incompatible host therefore reports `attempts: 2` while being otherwise
+healthy, and its check takes a little longer: three handshakes instead of one.
+A server that answers with a TLS alert for a reason unrelated to ML-KEM (no
+cipher suite in common, say) also costs one extra handshake before the error
+is reported.
+
+### Why `go.mod` asks for Go 1.25
+
+Go only offers `X25519MLKEM768` when `go.mod` declares 1.24 or newer, and only
+reports the negotiated key exchange from 1.25 on. Raising the `go` line also
+brings in the stricter TLS defaults of Go 1.22 to 1.25, which would have made
+some old servers unreadable. The checker keeps seeing them:
+
+| Old server | What Go changed | How SSLScout keeps it |
+| --- | --- | --- |
+| Only RSA key exchange (`TLS_RSA_*`) | Not offered by default since 1.22 | The checker lists its cipher suites itself |
+| Only 3DES | Not offered by default since 1.23 | Same list |
+| TLS 1.0 / 1.1 only | Minimum TLS 1.2 by default since 1.22 | The checker sets TLS 1.0 as its minimum |
+| Certificate with a negative serial number | Rejected since 1.23 | `x509negativeserial=1` in the `godebug` block of `go.mod` |
+| RSA key under 1024 bits | Rejected since 1.24 | `rsa1024min=0` in `go.mod` |
+| SHA-1 signature in the TLS 1.2 handshake | Rejected since 1.25 | `tlssha1=1` in `go.mod` |
+
+The cipher suites are listed in code because Go 1.27 removed the settings
+(`tlsrsakex`, `tls3des`) that used to bring them back. RC4 stays out, as it
+always has. None of this changes what counts as *valid*: certificate
+verification is the same. A test (`TestBuildKeepsTheLegacyGODEBUG`) fails if a
+toolchain stops honoring the `godebug` lines.
 
 ---
 
@@ -923,9 +1211,10 @@ They exchange data through the named volume `public`. A volume rather than a
 bind mount avoids the usual permission fight: the image runs as uid 10001, and
 a host directory owned by your user would not be writable by it. On the first
 `up` Docker seeds the volume with the image content, so the dashboard is there
-before the first check finishes. `public/index.html` is *also* bind-mounted
-read-only into nginx, so editing the dashboard on the host and reloading the
-page is enough — no volume rebuild.
+before the first check finishes. `public/index.html` and
+`public/faq.html` are *also* bind-mounted read-only into nginx, so
+editing the dashboard on the host and reloading the page is enough — no volume
+rebuild.
 
 The nginx site lives in
 [`examples/docker/nginx.conf`](examples/docker/nginx.conf): no directory
@@ -1345,6 +1634,13 @@ cases, which is what keeps "7 days left" from being buried.
   permissions because it lists the domains that currently have a problem, which
   is a shortlist of where to attack. The default puts it in the working
   directory, not in `public/`; if you move it with `-state`, keep it that way.
+- **Old protocols are read, not trusted more.** To keep seeing old servers,
+  the checker offers TLS 1.0, RSA key exchange and 3DES, and accepts the
+  certificate quirks listed in
+  [Why `go.mod` asks for Go 1.25](#why-gomod-asks-for-go-125). That only
+  widens which handshakes complete. Certificate verification is the same, and
+  a weak handshake shows up in `tls_version`, `cipher_suite` and
+  `key_exchange` for you to see.
 - **If a secret leaks**, revoke it at the source (regenerate the webhook in
   Slack/Teams, revoke the app password with Google). Removing the file from
   disk does not invalidate the credential.
@@ -1407,6 +1703,29 @@ Precedence is `-lang` > `SSLSCOUT_LANG` > `language` in `config.json` >
 `en`. In Docker Compose, `SSLSCOUT_LANG` comes from `.env`, which beats
 `config.json`.
 
+**google.com (or another big site) shows *Vulnerable* in the P-256 CA column.**
+That is its real chain: on 6 December 2026, google.com was issued by `WE2`,
+an intermediate with an ECDSA P-256 key. Open the row to see the chain. For a
+site you do not run there is nothing to do but watch it change; for your own,
+see [what to do](public/faq.html#p256-fix).
+
+**A host shows *Incompatible* in the Post-quantum column.**
+It only completed the handshake once ML-KEM was withdrawn, twice in a row.
+The usual cause is a load balancer, firewall or old TLS stack in front of the
+server that cannot take a ClientHello larger than one packet. Check it with a
+current Chrome, which offers ML-KEM too: if Chrome fails there and works
+elsewhere, that is it. The fix is updating whatever terminates TLS.
+
+**A server I configured for post-quantum still shows *No*.**
+Look at `tls_version` first: TLS 1.2 has no post-quantum key exchange. Then at
+who terminates TLS: a CDN or load balancer in front answers for the server,
+and is where `X25519MLKEM768` has to be enabled. Finally, the TLS library has
+to support it: Go 1.24 or newer, OpenSSL 3.5 or newer.
+
+**`attempts` is 2 on a host that looks fine.**
+See whether `pq_fallback` is `true`: the second attempt was the one without
+ML-KEM. See [Incompatible servers](#incompatible-servers).
+
 **Compose created a directory named `config.json`.**
 That is what Docker does when a bind-mount source is missing. Remove the
 directory, create the file, and bring it up again:
@@ -1421,7 +1740,8 @@ directory, create the file, and bring it up again:
 ```
 .
 ├── cmd/sslscout/        # main: flags, orchestration, exit codes
-├── pkg/checker/         # TLS connection, certificate reading, classification
+├── pkg/checker/         # TLS connection, certificate reading, classification,
+│                        # chain keys (P-256 rule), key exchange (post-quantum)
 ├── pkg/config/          # loading config.json and the environment variables
 ├── pkg/report/          # building and writing report.json
 ├── pkg/notifier/        # Slack, Microsoft Teams, SMTP
@@ -1429,12 +1749,14 @@ directory, create the file, and bring it up again:
 ├── pkg/i18n/            # message catalogs for the notifications
 ├── public/
 │   ├── index.html       # single-file static dashboard (with its own catalogs)
+│   ├── faq.html         # FAQ the dashboard's "Learn more" links point to
 │   └── report.json      # generated at run time (not versioned)
 ├── examples/
 │   ├── crontab          # cron scheduling
 │   ├── systemd/         # oneshot unit + timer
 │   ├── nginx/           # vhost for the static dashboard
 │   └── docker/          # nginx.conf, .env template, one-shot compose
+├── docs/                # README screenshots
 ├── .github/workflows/   # CI and GitHub Pages publishing
 ├── config.example.json  # template for config.json
 ├── domains.txt          # domain list
@@ -1474,11 +1796,15 @@ go test -race -coverprofile=coverage.out ./... && go tool cover -html=coverage.o
 
 Tests must not depend on the external network — CI runs without guaranteed
 access to third-party hosts, and a test that talks to the internet turns flaky.
+The handshake tests run real TLS servers on `127.0.0.1` instead: one per kind
+of old server the checker must still read (RSA key exchange, 3DES, TLS 1.0
+only), and, for the post-quantum fallback, a fake middlebox that hangs up on
+any ClientHello too large to fit in a packet.
 
 ### CI
 
 The workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on
-every push and pull request, on a matrix with Go 1.21 (the minimum in
+every push and pull request, on a matrix with Go 1.25 (the minimum in
 `go.mod`) and stable Go, running: `gofmt -l .` (failing on any output),
 `go vet ./...`, `go build ./...` and `go test -race ./...`.
 

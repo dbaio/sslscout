@@ -112,6 +112,10 @@ func TestCatalogsAreComplete(t *testing.T) {
 			"lineInvalidSubject": c.lineInvalidSubject,
 			"lineExpiring":       c.lineExpiring,
 			"lineExpiringNoDate": c.lineExpiringNoDate,
+			"lineP256CA":         c.lineP256CA,
+			"lineP256CANoName":   c.lineP256CANoName,
+			"andP256CA":          c.andP256CA,
+			"andP256CANoName":    c.andP256CANoName,
 		} {
 			if s == "" {
 				t.Errorf("%s: empty format string %s", lang, name)
@@ -145,7 +149,19 @@ func TestLines(t *testing.T) {
 		t.Errorf("LineExpiring without date = %q", got)
 	}
 
+	if got := en.LineP256CA("a:443", "Example ECC CA", "2027-03-15"); got !=
+		`a:443 — its chain goes through a CA with an ECDSA P-256 key ("Example ECC CA"); Chrome intends to stop trusting it on 2027-03-15` {
+		t.Errorf("LineP256CA = %q", got)
+	}
+	if got := en.LineP256CA("a:443", "", "2027-03-15"); strings.Contains(got, `""`) || !strings.Contains(got, "2027-03-15") {
+		t.Errorf("LineP256CA without a name = %q", got)
+	}
+
 	pt := For(PtBR)
+	if got := pt.LineP256CA("a:443", "Example ECC CA", "15/03/2027"); !strings.Contains(got, "deixar de confiar") ||
+		!strings.Contains(got, "15/03/2027") {
+		t.Errorf("pt LineP256CA = %q", got)
+	}
 	if got := pt.LineExpiring("a:443", 12, "2026-01-02"); !strings.Contains(got, "vence em 12 dias") {
 		t.Errorf("pt LineExpiring = %q", got)
 	}

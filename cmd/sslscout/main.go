@@ -60,6 +60,7 @@ type options struct {
 	serve        string
 	interval     time.Duration
 	failOn       string
+	alertP256CA  bool
 	quiet        bool
 	version      bool
 }
@@ -90,6 +91,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 	fs.StringVar(&o.serve, "serve", "", "after checking, serve the report directory on this address (e.g. \":8080\")")
 	fs.DurationVar(&o.interval, "interval", 0, "re-run the check on this interval (0 = run once)")
 	fs.StringVar(&o.failOn, "fail-on", "none", "exit non-zero if any result is at this level or worse: none|warning|critical|invalid|error")
+	fs.BoolVar(&o.alertP256CA, "alert-p256-ca", defaults.AlertP256CA,
+		"treat a chain with an ECDSA P-256 CA key (distrusted by Chrome from "+
+			checker.P256CADistrustAt.Format("2006-01-02")+") as invalid, so it alerts; off = only reported")
 	fs.BoolVar(&o.quiet, "quiet", false, "suppress informational output")
 	fs.BoolVar(&o.version, "version", false, "print the version and exit")
 	fs.Usage = func() {
@@ -277,6 +281,9 @@ func applyFlags(cfg *config.Config, o options, set map[string]bool) {
 	if set["repeat"] {
 		cfg.RepeatOverride = o.repeat
 	}
+	if set["alert-p256-ca"] {
+		cfg.AlertP256CA = o.alertP256CA
+	}
 }
 
 // checkOnce runs one full cycle: check, report and notifications.
@@ -382,6 +389,7 @@ func checkAll(ctx context.Context, cfg config.Config, targets []checker.Target) 
 		Retries:               cfg.Retries,
 		AlertThresholdDays:    cfg.AlertThresholdDays,
 		CriticalThresholdDays: cfg.CriticalThresholdDays,
+		AlertP256CA:           cfg.AlertP256CA,
 	}
 
 	results := make([]checker.Result, len(targets))
@@ -409,14 +417,26 @@ func checkAll(ctx context.Context, cfg config.Config, targets []checker.Target) 
 }
 
 func detail(r checker.Result) string {
+	var s string
 	switch {
 	case r.Status == checker.StatusError:
 		return fmt.Sprintf(" — %s: %s", r.ErrorKind, r.Error)
 	case r.ExpiresAt != nil:
-		return fmt.Sprintf(" — %d day(s), expires on %s", r.DaysRemaining, r.ExpiresAt.Format("2006-01-02"))
-	default:
-		return ""
+		s = fmt.Sprintf(" — %d day(s), expires on %s", r.DaysRemaining, r.ExpiresAt.Format("2006-01-02"))
 	}
+	if r.P256CA != nil && *r.P256CA {
+		s += fmt.Sprintf("; P-256 CA key %q (Chrome distrust %s)",
+			r.P256CASubject, checker.P256CADistrustAt.Format("2006-01-02"))
+	}
+	// Classical is the norm and says nothing: only the two answers worth a
+	// look get a word.
+	switch {
+	case r.PQFallback:
+		s += fmt.Sprintf("; fails the post-quantum handshake (connected with %s)", r.KeyExchange)
+	case r.PostQuantum != nil && *r.PostQuantum:
+		s += fmt.Sprintf("; post-quantum key exchange (%s)", r.KeyExchange)
+	}
+	return s
 }
 
 // serve publishes the report directory. report.json goes out with no-store so

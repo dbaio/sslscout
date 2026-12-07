@@ -180,6 +180,15 @@ func TestCheckSelfSignedCertificate(t *testing.T) {
 	if !res.MetadataInsecure {
 		t.Error("metadata_insecure should flag that these fields were not verified")
 	}
+	// The chain still gets listed from what the server sent, so the P-256
+	// check has an answer even on a broken site: a lone self-signed
+	// certificate has no CA above it.
+	if len(res.Chain) != 1 || res.Chain[0].Role != RoleLeaf || res.Chain[0].Key == "" {
+		t.Errorf("chain = %+v, want the lone leaf with its key", res.Chain)
+	}
+	if res.P256CA == nil || *res.P256CA {
+		t.Errorf("p256_ca = %v, want false", res.P256CA)
+	}
 }
 
 // TestCheckServerWithoutTLS: dialing TLS against a plain HTTP server is a

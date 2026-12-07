@@ -294,7 +294,9 @@ select { cursor: pointer; }
 .sort-mobile { display: none; align-items: center; gap: 6px; }
 
 /* ---------- Table ---------- */
-.table-wrap { width: 100%; }
+/* Between the card layout (800px) and ~1200px the seven columns do not fit:
+   the table scrolls inside its card instead of spilling out of it. */
+.table-wrap { width: 100%; overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }
 thead th {
   text-align: left; font-size: 11.5px; font-weight: 650;
@@ -332,7 +334,12 @@ tbody tr:last-child td { border-bottom: 0; }
 .chevron { color: var(--text-3); transition: transform .15s; }
 tr.open .chevron { transform: rotate(180deg); color: var(--accent); }
 .domain-name { font-weight: 600; font-size: 14px; word-break: break-all; }
-.domain-port { color: var(--text-3); font-weight: 500; }
+/* The port never splits ("…:44" / "3"); the host still breaks where it must. */
+.domain-port { color: var(--text-3); font-weight: 500; white-space: nowrap; word-break: normal; }
+/* break-all gives the domain a tiny minimum width, so with seven columns the
+   table squeezed it first and an ordinary name wrapped. This keeps a typical
+   host:port on one line; the card layout below resets it. */
+.cell-domain { min-width: 260px; }
 
 .badge {
   display: inline-flex; align-items: center; gap: 5px;
@@ -351,14 +358,22 @@ tr.open .chevron { transform: rotate(180deg); color: var(--accent); }
 .deadline-note { font-size: 11px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .cell-date { font-size: 13px; color: var(--text-2); white-space: nowrap; }
-.cell-issuer { font-size: 13px; color: var(--text-2); max-width: 230px; }
+.cell-issuer { font-size: 13px; color: var(--text-2); max-width: 190px; }
 .trunc { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cell-empty { color: var(--text-3); }
 .cell-status { white-space: nowrap; }
+.cell-p256 { white-space: nowrap; }
+.cell-pq { white-space: nowrap; }
+.pq-classic { font-size: 13px; color: var(--text-3); }
+.pq-scope { color: var(--text-2); }
+.provenance a { color: inherit; font-weight: 650; }
 
 /* ---------- Expanded detail ---------- */
 tr.detail > td { padding: 0; background: var(--surface-3); border-bottom: 1px solid var(--border); }
-.detail-box { padding: 14px 16px 16px 40px; }
+/* contain: the open panel takes the width the columns give it and never pushes
+   back, so opening a row does not reshuffle the columns (a long error line
+   used to squeeze the domain column until names broke mid-word). */
+.detail-box { padding: 14px 16px 16px 40px; contain: inline-size; }
 .detail-grid {
   display: grid; gap: 10px 26px;
   grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
@@ -396,6 +411,34 @@ tr.detail > td { padding: 0; background: var(--surface-3); border-bottom: 1px so
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   color: var(--text-2);
 }
+/* Chrome P-256 rule: the note on an affected host and the chain listing. */
+.p256-note {
+  display: flex; gap: 9px; align-items: flex-start;
+  background: var(--critical-bg); color: var(--critical-fg);
+  border: 1px solid color-mix(in srgb, var(--critical-color) 40%, transparent);
+  border-radius: 8px; padding: 9px 11px; margin-bottom: 13px;
+  font-size: 12.5px; line-height: 1.45;
+}
+.p256-note svg { flex: 0 0 auto; width: 15px; height: 15px; margin-top: 1px; }
+.p256-note b { font-weight: 650; }
+.p256-note a { color: inherit; font-weight: 650; }
+.chain-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.chain-list li { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+.chain-role {
+  flex: 0 0 112px; font-size: 11px; font-weight: 650; text-transform: uppercase;
+  letter-spacing: .04em; color: var(--text-3);
+}
+.chain-subject { min-width: 0; overflow-wrap: anywhere; }
+.chain-key {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 6px; padding: 1px 7px; color: var(--text-2); white-space: nowrap;
+}
+.chain-key.flagged {
+  background: var(--critical-bg); color: var(--critical-fg);
+  border-color: color-mix(in srgb, var(--critical-color) 45%, transparent); font-weight: 650;
+}
+.chain-hint { margin: 7px 0 0; font-size: 12px; color: var(--text-2); }
 .detail-error {
   background: var(--expired-bg); color: var(--expired-fg);
   border: 1px solid color-mix(in srgb, var(--expired-color) 35%, transparent);
@@ -450,7 +493,7 @@ tr.detail > td { padding: 0; background: var(--surface-3); border-bottom: 1px so
     font-size: 11px; font-weight: 650; text-transform: uppercase;
     letter-spacing: .04em; color: var(--text-3); flex: none;
   }
-  tbody td.cell-domain { padding: 0 !important; display: block; border-bottom: 1px solid var(--border); }
+  tbody td.cell-domain { padding: 0 !important; display: block; min-width: 0; border-bottom: 1px solid var(--border); }
   tbody td.cell-domain::before { content: none; }
   .toggle { padding: 11px 13px; }
   .deadline { min-width: 0; flex: 1 1 auto; max-width: 190px; }
@@ -465,6 +508,7 @@ tr.detail > td { padding: 0; background: var(--surface-3); border-bottom: 1px so
   tr.detail > td::before { content: none; }
   .detail-box { padding: 13px; }
   .detail-grid { grid-template-columns: 1fr; gap: 9px; }
+  .chain-role { flex-basis: 100%; }
 }
 
 @media (max-width: 480px) {
@@ -647,6 +691,8 @@ tr.detail > td { padding: 0; background: var(--surface-3); border-bottom: 1px so
           <option value="status" data-i18n="sort_status">Sort: status</option>
           <option value="days" data-i18n="sort_deadline">Sort: time left</option>
           <option value="expires" data-i18n="sort_expires">Sort: expiry</option>
+          <option value="p256" data-i18n="sort_p256">Sort: P-256 CA</option>
+          <option value="pq" data-i18n="sort_pq">Sort: post-quantum</option>
         </select>
         <button type="button" class="btn btn-icon" id="sort-direction" title="Invert sorting">
           <svg width="15" height="15" aria-hidden="true" focusable="false" id="icon-sort"><use href="#i-arrow-up"/></svg>
@@ -679,6 +725,12 @@ tr.detail > td { padding: 0; background: var(--surface-3); border-bottom: 1px so
             <th scope="col" class="sortable" aria-sort="none" data-field="expires">
               <button type="button"><span data-i18n="col_expires">Expires on</span> <svg class="arrow" width="12" height="12" aria-hidden="true" focusable="false"><use href="#i-arrow-up"/></svg></button>
             </th>
+            <th scope="col" class="sortable" aria-sort="none" data-field="p256">
+              <button type="button" id="th-p256"><span data-i18n="col_p256">P-256 CA</span> <svg class="arrow" width="12" height="12" aria-hidden="true" focusable="false"><use href="#i-arrow-up"/></svg></button>
+            </th>
+            <th scope="col" class="sortable" aria-sort="none" data-field="pq">
+              <button type="button" id="th-pq"><span data-i18n="col_pq">Post-quantum</span> <svg class="arrow" width="12" height="12" aria-hidden="true" focusable="false"><use href="#i-arrow-up"/></svg></button>
+            </th>
             <th scope="col"><span class="col-label" data-i18n="col_issuer">Issuer</span></th>
           </tr>
         </thead>
@@ -696,6 +748,9 @@ tr.detail > td { padding: 0; background: var(--surface-3); border-bottom: 1px so
          own: the dashboard still makes no external request. -->
     <a href="https://github.com/dbaio/sslscout/" target="_blank" rel="noopener noreferrer"
        data-i18n="repo_link">Project on GitHub</a>
+    <span class="sep" aria-hidden="true">·</span>
+    <!-- Local page, shipped next to this one: no external request either. -->
+    <a href="faq.html" id="ref-faq" data-i18n="ref_faq">FAQ</a>
   </p>
 </main>
 
@@ -781,6 +836,8 @@ tr.detail > td { padding: 0; background: var(--surface-3); border-bottom: 1px so
         sort_status: 'Sort: status',
         sort_deadline: 'Sort: time left',
         sort_expires: 'Sort: expiry',
+        sort_p256: 'Sort: P-256 CA',
+        sort_pq: 'Sort: post-quantum',
         sort_invert: 'Invert sorting',
         sort_invert_sr: 'Invert the sort direction',
         sort_asc_title: 'Ascending — click to invert',
@@ -792,6 +849,46 @@ tr.detail > td { padding: 0; background: var(--surface-3); border-bottom: 1px so
         col_deadline: 'Time left',
         col_expires: 'Expires on',
         col_issuer: 'Issuer',
+        col_p256: 'P-256 CA',
+        col_p256_title: 'Chrome intends to stop trusting CA keys that use ECDSA P-256 from {date}',
+
+        p256_yes: 'Vulnerable',
+        p256_no: 'Not vulnerable',
+        p256_yes_title: '{subject} uses an ECDSA P-256 key',
+        p256_note_title: 'CA with an ECDSA P-256 key. ',
+        p256_note_text: '“{subject}”, in this site’s chain, uses an ECDSA P-256 key. Chrome intends ' +
+          'to stop trusting such CA keys on {date} and to show visitors a full-page warning. Replace ' +
+          'the certificate with one issued by a CA that does not use a P-256 key.',
+        learn_more: 'Learn more',
+        ref_faq: 'FAQ',
+
+        col_pq: 'Post-quantum',
+        col_pq_title: 'Whether the connection uses a post-quantum key exchange (ML-KEM). It protects ' +
+          'traffic recorded today from being decrypted later by a quantum computer. It says nothing ' +
+          'about the certificate, which is still classical.',
+        pq_yes: 'Traffic protected',
+        pq_no: 'No',
+        pq_fallback: 'Incompatible',
+        pq_kex_title: 'Key exchange: {kex}',
+        pq_fallback_title: 'Only connected once ML-KEM was withdrawn, using {kex}',
+        det_kex: 'Key exchange',
+        det_kex_pq: '{kex} (post-quantum)',
+        det_kex_classic: '{kex} (classical)',
+        pq_scope_text: 'The traffic of this connection is protected against later decryption by a ' +
+          'quantum computer. The certificate is not: it still uses {key}, like every certificate ' +
+          'on the web today. ',
+        pq_note_title: 'Fails the post-quantum handshake. ',
+        pq_note_text: 'The connection dropped twice when the client offered ML-KEM, and went through ' +
+          'once it was withdrawn ({kex}). The server, or a load balancer or firewall in front of it, ' +
+          'cannot take the larger handshake. Browsers that offer ML-KEM, as Chrome does, may fail on ' +
+          'this site. The fix is on the server side.',
+
+        chain_title: {one: 'Certificate chain — {n} certificate', other: 'Certificate chain — {n} certificates'},
+        role_leaf: 'Site',
+        role_intermediate: 'Intermediate',
+        role_root: 'Root',
+        chain_leaf_p256: 'This site’s own key is ECDSA P-256. It is outside the {date} rule, which is ' +
+          'about CA keys, but Google recommends moving it off P-256 as well.',
 
         counter_total: {one: '{n} domain', other: '{n} domains'},
         counter_filtered: '{shown} of {total} domains',
@@ -803,6 +900,7 @@ tr.detail > td { padding: 0; background: var(--surface-3); border-bottom: 1px so
         deadline_days: {one: '{n} day', other: '{n} days'},
         deadline_scale: '{text} (on a {days}-day scale)',
         deadline_chain: 'chain, not the certificate',
+        deadline_expiry_status: 'expiry: {status}',
 
         det_starttls: 'STARTTLS',
         det_chain_expires_at: 'Chain expires at',
@@ -842,6 +940,7 @@ tr.detail > td { padding: 0; background: var(--surface-3); border-bottom: 1px so
         err_no_certificate: 'No certificate presented',
         err_protocol: 'Protocol error',
         err_other: 'Other',
+        err_p256_ca: 'CA key is ECDSA P-256',
 
         state_empty_title: 'No domains monitored',
         state_empty_text: ['The report was generated but has no results. Add entries to ',
@@ -931,6 +1030,8 @@ tr.detail > td { padding: 0; background: var(--surface-3); border-bottom: 1px so
         sort_status: 'Ordenar: status',
         sort_deadline: 'Ordenar: prazo',
         sort_expires: 'Ordenar: validade',
+        sort_p256: 'Ordenar: CA P-256',
+        sort_pq: 'Ordenar: pós-quântico',
         sort_invert: 'Inverter ordenação',
         sort_invert_sr: 'Inverter a direção da ordenação',
         sort_asc_title: 'Ordem crescente — clique para inverter',
@@ -942,6 +1043,46 @@ tr.detail > td { padding: 0; background: var(--surface-3); border-bottom: 1px so
         col_deadline: 'Prazo',
         col_expires: 'Expira em',
         col_issuer: 'Emissor',
+        col_p256: 'CA P-256',
+        col_p256_title: 'O Chrome pretende deixar de confiar em chaves de CA ECDSA P-256 a partir de {date}',
+
+        p256_yes: 'Vulnerável',
+        p256_no: 'Não vulnerável',
+        p256_yes_title: '{subject} usa uma chave ECDSA P-256',
+        p256_note_title: 'CA com chave ECDSA P-256. ',
+        p256_note_text: '“{subject}”, na cadeia deste site, usa uma chave ECDSA P-256. O Chrome ' +
+          'pretende deixar de confiar nessas chaves de CA em {date} e mostrar aos visitantes um aviso ' +
+          'de página inteira. Troque o certificado por um emitido por uma CA que não use chave P-256.',
+        learn_more: 'Saiba mais',
+        ref_faq: 'Perguntas frequentes',
+
+        col_pq: 'Pós-quântico',
+        col_pq_title: 'Se a conexão usa troca de chaves pós-quântica (ML-KEM). Ela protege o tráfego ' +
+          'gravado hoje contra decifração futura por um computador quântico. Não diz nada sobre o ' +
+          'certificado, que continua clássico.',
+        pq_yes: 'Tráfego protegido',
+        pq_no: 'Não',
+        pq_fallback: 'Incompatível',
+        pq_kex_title: 'Troca de chaves: {kex}',
+        pq_fallback_title: 'Só conectou depois de retirar o ML-KEM, usando {kex}',
+        det_kex: 'Troca de chaves',
+        det_kex_pq: '{kex} (pós-quântica)',
+        det_kex_classic: '{kex} (clássica)',
+        pq_scope_text: 'O tráfego desta conexão está protegido contra decifração futura por um ' +
+          'computador quântico. O certificado não está: ele ainda usa {key}, como todo certificado ' +
+          'da web hoje. ',
+        pq_note_title: 'Falha no handshake pós-quântico. ',
+        pq_note_text: 'A conexão caiu duas vezes quando o cliente ofereceu ML-KEM, e passou quando ' +
+          'ele foi retirado ({kex}). O servidor, ou um balanceador ou firewall na frente dele, não ' +
+          'aguenta o handshake maior. Navegadores que oferecem ML-KEM, como o Chrome, podem falhar ' +
+          'neste site. A correção é do lado do servidor.',
+
+        chain_title: {one: 'Cadeia de certificados — {n} certificado', other: 'Cadeia de certificados — {n} certificados'},
+        role_leaf: 'Site',
+        role_intermediate: 'Intermediária',
+        role_root: 'Raiz',
+        chain_leaf_p256: 'A chave do próprio site é ECDSA P-256. Ela fica fora da regra de {date}, que ' +
+          'trata das chaves das CAs, mas o Google recomenda migrá-la também.',
 
         counter_total: {one: '{n} domínio', other: '{n} domínios'},
         counter_filtered: '{shown} de {total} domínios',
@@ -953,6 +1094,7 @@ tr.detail > td { padding: 0; background: var(--surface-3); border-bottom: 1px so
         deadline_days: {one: '{n} dia', other: '{n} dias'},
         deadline_scale: '{text} (escala de {days} dias)',
         deadline_chain: 'a cadeia, não o certificado',
+        deadline_expiry_status: 'prazo: {status}',
 
         det_starttls: 'STARTTLS',
         det_chain_expires_at: 'Cadeia expira em',
@@ -992,6 +1134,7 @@ tr.detail > td { padding: 0; background: var(--surface-3); border-bottom: 1px so
         err_no_certificate: 'Nenhum certificado apresentado',
         err_protocol: 'Erro de protocolo',
         err_other: 'Outro',
+        err_p256_ca: 'CA com chave ECDSA P-256',
 
         state_empty_title: 'Nenhum domínio monitorado',
         state_empty_text: ['O relatório foi gerado, mas está sem resultados. Adicione entradas em ',
@@ -1045,6 +1188,14 @@ tr.detail > td { padding: 0; background: var(--surface-3); border-bottom: 1px so
   // A report is considered stale after 24 h.
   var STALE_AFTER_MS = 24 * 60 * 60 * 1000;
 
+  // When Chrome intends to stop trusting CA keys that use ECDSA P-256 (the
+  // same date as checker.P256CADistrustAt). Built in local time on purpose:
+  // it is only ever displayed, and a UTC midnight would print as the 14th
+  // anywhere west of Greenwich.
+  var P256_DISTRUST_DATE = new Date(2027, 2, 15);
+  // One FAQ page for every "Learn more"; each link lands on its question.
+  var FAQ_PAGE = 'faq.html';
+
   var KEYS = {
     theme: 'sslscout.theme',
     auto: 'sslscout.auto',
@@ -1080,7 +1231,8 @@ tr.detail > td { padding: 0; background: var(--surface-3); border-bottom: 1px so
     not_yet_valid: 'err_not_yet_valid',
     no_certificate: 'err_no_certificate',
     protocol: 'err_protocol',
-    other: 'err_other'
+    other: 'err_other',
+    p256_ca: 'err_p256_ca'
   };
 
   /* ================================================================
@@ -1223,6 +1375,12 @@ tr.detail > td { padding: 0; background: var(--surface-3); border-bottom: 1px so
   }
 
   function statusLabel(status) { return t('status_' + status); }
+
+  // The reference page reads ?lang= first, so it opens in whatever language
+  // the dashboard is showing, picked or not.
+  function referenceHref(anchor) {
+    return FAQ_PAGE + '?lang=' + encodeURIComponent(lang) + (anchor ? '#' + anchor : '');
+  }
   function cardLabel(key) { return key === 'total' ? t('card_total') : statusLabel(key); }
   function errorLabel(kind) { return ERROR_KEYS[kind] ? t(ERROR_KEYS[kind]) : kind; }
 
@@ -1270,6 +1428,9 @@ tr.detail > td { padding: 0; background: var(--surface-3); border-bottom: 1px so
     fillSegments($('v1-notice-text'), 'v1_notice');
     $('lang-select').title = t('language_title');
     $('sort-direction').title = t('sort_invert');
+    $('th-p256').title = t('col_p256_title', { date: formatDate(P256_DISTRUST_DATE) });
+    $('th-pq').title = t('col_pq_title');
+    $('ref-faq').href = referenceHref();
     document.title = t('title');
   }
 
@@ -1415,12 +1576,37 @@ tr.detail > td { padding: 0; background: var(--surface-3); border-bottom: 1px so
       dnsNames: Array.isArray(raw.dns_names) ? raw.dns_names.filter(isText) : [],
       tls: isText(raw.tls_version) ? raw.tls_version : '',
       cipher: isText(raw.cipher_suite) ? raw.cipher_suite : '',
+      kex: isText(raw.key_exchange) ? raw.key_exchange : '',
+      // Same three states as p256: answered yes, answered no, never measured.
+      pq: raw.post_quantum === true ? true : (raw.post_quantum === false ? false : null),
+      pqFallback: raw.pq_fallback === true,
       metadataInsecure: raw.metadata_insecure === true,
+      // true / false when the chain was inspected, null when there was nothing
+      // to inspect (an error, or a report older than the check).
+      p256: raw.p256_ca === true ? true : (raw.p256_ca === false ? false : null),
+      // The countdown verdict an opted-in P-256 failure replaced. The row says
+      // "Invalid", and this is what keeps "and it expires in 4 days" visible.
+      expiryStatus: (raw.expiry_status === 'warning' || raw.expiry_status === 'critical')
+        ? raw.expiry_status : '',
+      p256Subject: isText(raw.p256_ca_subject) ? raw.p256_ca_subject : '',
+      chain: normalizeChain(raw.chain),
       duration: isNumber(raw.duration_ms) ? raw.duration_ms : null,
       attempts: isNumber(raw.attempts) ? raw.attempts : null,
       error: error,
       errorKind: isText(raw.error_kind) ? String(raw.error_kind).toLowerCase() : ''
     };
+  }
+
+  function normalizeChain(raw) {
+    if (!Array.isArray(raw)) return [];
+    return raw.filter(function (c) { return c && typeof c === 'object'; }).map(function (c) {
+      return {
+        role: isText(c.role) ? c.role : '',
+        subject: isText(c.subject) ? c.subject : '',
+        key: isText(c.key) ? c.key : '',
+        expiresAt: validDate(c.expires_at)
+      };
+    });
   }
 
   /** Heuristic used only for the v1 format, which carries no `status`. */
@@ -1453,8 +1639,10 @@ tr.detail > td { padding: 0; background: var(--surface-3); border-bottom: 1px so
     var list = results.filter(function (it) {
       if (statusFilter && it.status !== statusFilter) return false;
       if (!term) return true;
-      var haystack = [it.domain, it.host, it.issuer, it.subject, it.error, it.errorKind]
-        .concat(it.dnsNames).join(' ').toLowerCase();
+      var haystack = [it.domain, it.host, it.issuer, it.subject, it.error, it.errorKind, it.kex]
+        .concat(it.dnsNames)
+        .concat(it.chain.map(function (c) { return c.subject + ' ' + c.key; }))
+        .join(' ').toLowerCase();
       return haystack.indexOf(term) !== -1;
     });
     return sortList(list);
@@ -1479,6 +1667,16 @@ tr.detail > td { padding: 0; background: var(--surface-3); border-bottom: 1px so
         var da = hasDeadline(a), db = hasDeadline(b);
         if (da !== db) return da ? -1 : 1;
       }
+      // Same idea for the P-256 column: a row that was never checked is not
+      // "less vulnerable", it is unknown, so it stays below both answers.
+      if (field === 'p256') {
+        var ka = a.p256 !== null, kb = b.p256 !== null;
+        if (ka !== kb) return ka ? -1 : 1;
+      }
+      if (field === 'pq') {
+        var qa = a.pq !== null, qb = b.pq !== null;
+        if (qa !== qb) return qa ? -1 : 1;
+      }
 
       var c = 0;
       if (field === 'domain') {
@@ -1490,6 +1688,13 @@ tr.detail > td { padding: 0; background: var(--surface-3); border-bottom: 1px so
         c = compare(dayValue(a), dayValue(b));
       } else if (field === 'expires') {
         c = compare(dateValue(a), dateValue(b));
+      } else if (field === 'p256') {
+        // Ascending puts the vulnerable ones first: they are what needs work.
+        c = compare(a.p256 === true ? 0 : 1, b.p256 === true ? 0 : 1);
+      } else if (field === 'pq') {
+        // Ascending again puts what needs work first: incompatible, then
+        // classical, then post-quantum.
+        c = compare(PQ_RANK[pqState(a)], PQ_RANK[pqState(b)]);
       }
       if (c === 0) c = byName(a, b);
       return c * dir;
@@ -1678,16 +1883,26 @@ tr.detail > td { padding: 0; background: var(--surface-3); border-bottom: 1px so
       tdIssuer.appendChild(make('span', { cls: 'cell-empty', text: '—' }));
     }
 
+    /* --- P-256 CA (Chrome) --- */
+    var tdP256 = make('td', { cls: 'cell-p256', attrs: { 'data-label': t('col_p256') } });
+    tdP256.appendChild(buildP256Badge(it));
+
+    /* --- Post-quantum key exchange --- */
+    var tdPQ = make('td', { cls: 'cell-pq', attrs: { 'data-label': t('col_pq') } });
+    tdPQ.appendChild(buildPQBadge(it));
+
     tr.appendChild(tdDomain);
     tr.appendChild(tdStatus);
     tr.appendChild(tdDeadline);
     tr.appendChild(tdExpires);
+    tr.appendChild(tdP256);
+    tr.appendChild(tdPQ);
     tr.appendChild(tdIssuer);
 
     /* --- Detail row --- */
     var trDetail = make('tr', { cls: 'detail', attrs: { id: detailId } });
     if (!open) trDetail.hidden = true;
-    var tdDetail = make('td', { attrs: { colspan: '5' }, children: [buildDetail(it)] });
+    var tdDetail = make('td', { attrs: { colspan: '7' }, children: [buildDetail(it)] });
     trDetail.appendChild(tdDetail);
 
     toggle.addEventListener('click', function () {
@@ -1700,6 +1915,61 @@ tr.detail > td { padding: 0; background: var(--surface-3); border-bottom: 1px so
 
     frag.appendChild(tr);
     frag.appendChild(trDetail);
+  }
+
+  /**
+   * Vulnerable or not, nothing more: the badge borrows the palette of the
+   * critical and ok statuses, and the icon keeps it readable without colour.
+   */
+  function buildP256Badge(it) {
+    if (it.p256 === null) return make('span', { cls: 'cell-empty', text: '—' });
+    var affected = it.p256 === true;
+    var attrs = { style: statusVars(affected ? 'critical' : 'ok') };
+    // The subject is remote content; title is an attribute, never markup.
+    if (affected && it.p256Subject) attrs.title = t('p256_yes_title', { subject: it.p256Subject });
+    return make('span', {
+      cls: 'badge',
+      attrs: attrs,
+      children: [
+        icon(affected ? 'i-warning' : 'i-ok', 13),
+        make('span', { text: t(affected ? 'p256_yes' : 'p256_no') })
+      ]
+    });
+  }
+
+  var PQ_RANK = { fallback: 0, no: 1, yes: 2 };
+
+  // null when nothing was measured (an error, or a report older than the check).
+  function pqState(it) {
+    if (it.pq === null) return null;
+    if (it.pqFallback) return 'fallback';
+    return it.pq ? 'yes' : 'no';
+  }
+
+  /**
+   * The point of the column is to make the protected hosts stand out, so only
+   * "yes" (a shield) and "incompatible" (something to fix) get a badge.
+   * Classical is still the norm, and stays plain text.
+   */
+  function buildPQBadge(it) {
+    var state = pqState(it);
+    if (state === null) return make('span', { cls: 'cell-empty', text: '—' });
+    var kex = it.kex || '?';
+    if (state === 'no') {
+      return make('span', { cls: 'pq-classic', text: t('pq_no'), attrs: { title: t('pq_kex_title', { kex: kex }) } });
+    }
+    var yes = state === 'yes';
+    return make('span', {
+      cls: 'badge',
+      attrs: {
+        style: statusVars(yes ? 'ok' : 'warning'),
+        title: yes ? t('pq_kex_title', { kex: kex }) : t('pq_fallback_title', { kex: kex })
+      },
+      children: [
+        icon(yes ? 'i-shield' : 'i-warning', 13),
+        make('span', { text: t(yes ? 'pq_yes' : 'pq_fallback') })
+      ]
+    });
   }
 
   function statusVars(status) {
@@ -1741,6 +2011,12 @@ tr.detail > td { padding: 0; background: var(--surface-3); border-bottom: 1px so
     if (chainLeads(it)) {
       box.appendChild(make('span', { cls: 'deadline-note', text: t('deadline_chain') }));
     }
+    if (it.expiryStatus) {
+      box.appendChild(make('span', {
+        cls: 'deadline-note',
+        text: t('deadline_expiry_status', { status: statusLabel(it.expiryStatus) })
+      }));
+    }
 
     var pct = Math.max(0, Math.min(100, (days / BAR_SCALE_DAYS) * 100));
     var track = make('div', {
@@ -1773,6 +2049,22 @@ tr.detail > td { padding: 0; background: var(--surface-3); border-bottom: 1px so
     pair(t('det_serial'), it.serial, { cls: 'mono' });
     pair(t('det_tls'), it.tls);
     pair(t('det_cipher'), it.cipher, { cls: 'mono' });
+    if (it.kex) {
+      pair(t('det_kex'), t(it.pq ? 'det_kex_pq' : 'det_kex_classic', { kex: it.kex }), { cls: 'mono' });
+    }
+    if (pqState(it) === 'yes') {
+      // "Traffic protected" must not read as "quantum-proof": say what is
+      // still classical, with the leaf's own key when the chain is known.
+      var leaf = it.chain.filter(function (c) { return c.role === 'leaf'; })[0];
+      var scope = make('div', { cls: 'detail-item detail-wide' });
+      var scopeText = make('dd', { cls: 'pq-scope' });
+      scopeText.appendChild(document.createTextNode(t('pq_scope_text', {
+        key: leaf && leaf.key ? leaf.key : 'RSA / ECDSA'
+      })));
+      scopeText.appendChild(make('a', { text: t('learn_more'), attrs: { href: referenceHref('pq-limits') } }));
+      scope.appendChild(scopeText);
+      grid.appendChild(scope);
+    }
     pair(t('det_starttls'), it.startTLS);
     if (it.issuedAt) pair(t('det_issued_at'), formatDateTime(it.issuedAt));
     if (it.expiresAt) pair(t('det_expires_at'), formatDateTime(it.expiresAt));
@@ -1784,6 +2076,7 @@ tr.detail > td { padding: 0; background: var(--surface-3); border-bottom: 1px so
       pair(t('det_attempts'), t('det_attempts_value', { n: it.attempts }));
     }
     if (it.errorKind) pair(t('det_error_kind'), errorLabel(it.errorKind));
+    if (it.chain.length) grid.appendChild(buildChain(it));
 
     if (it.dnsNames.length) {
       var block = make('div', { cls: 'detail-item detail-wide' });
@@ -1855,9 +2148,68 @@ tr.detail > td { padding: 0; background: var(--surface-3); border-bottom: 1px so
       warning.appendChild(warningText);
       content.push(warning);
     }
+    if (it.p256 === true) content.push(buildP256Note(it));
+    if (pqState(it) === 'fallback') {
+      // Same look as the provenance note: something to fix, not a failure.
+      var pqNote = make('div', { cls: 'provenance', attrs: { role: 'note' } });
+      pqNote.appendChild(icon('i-warning', 15));
+      var pqText = make('div');
+      pqText.appendChild(make('b', { text: t('pq_note_title') }));
+      pqText.appendChild(document.createTextNode(t('pq_note_text', { kex: it.kex || '?' }) + ' '));
+      pqText.appendChild(make('a', { text: t('learn_more'), attrs: { href: referenceHref('pq-incompatible') } }));
+      pqNote.appendChild(pqText);
+      content.push(pqNote);
+    }
     content.push(grid);
 
     return make('div', { cls: 'detail-box', children: content });
+  }
+
+  function buildP256Note(it) {
+    var note = make('div', { cls: 'p256-note', attrs: { role: 'note' } });
+    note.appendChild(icon('i-warning', 15));
+    var body = make('div');
+    body.appendChild(make('b', { text: t('p256_note_title') }));
+    body.appendChild(document.createTextNode(t('p256_note_text', {
+      subject: it.p256Subject || '—',
+      date: formatDate(P256_DISTRUST_DATE)
+    }) + ' '));
+    body.appendChild(make('a', { text: t('learn_more'), attrs: { href: referenceHref('p256-fix') } }));
+    note.appendChild(body);
+    return note;
+  }
+
+  /** The chain, leaf first, with the key each certificate carries. */
+  function buildChain(it) {
+    var block = make('div', { cls: 'detail-item detail-wide' });
+    block.appendChild(make('dt', { text: t('chain_title', { n: it.chain.length }) }));
+    var dd = make('dd');
+    var list = make('ol', { cls: 'chain-list' });
+    var leafP256 = false;
+
+    it.chain.forEach(function (c) {
+      var isLeaf = c.role === 'leaf';
+      var p256 = c.key === 'ECDSA P-256';
+      if (isLeaf && p256) leafP256 = true;
+      var roleKey = 'role_' + c.role;
+      list.appendChild(make('li', {
+        children: [
+          make('span', { cls: 'chain-role', text: rawString(roleKey) !== null ? t(roleKey) : c.role }),
+          // Subject and key come from the remote certificates: text only.
+          make('span', { cls: 'chain-subject', text: c.subject || '—' }),
+          make('span', { cls: 'chain-key' + (p256 && !isLeaf ? ' flagged' : ''), text: c.key || '?' })
+        ]
+      }));
+    });
+    dd.appendChild(list);
+    if (leafP256) {
+      dd.appendChild(make('p', {
+        cls: 'chain-hint',
+        text: t('chain_leaf_p256', { date: formatDate(P256_DISTRUST_DATE) })
+      }));
+    }
+    block.appendChild(dd);
+    return block;
   }
 
   /* ================================================================
@@ -2044,6 +2396,7 @@ tr.detail > td { padding: 0; background: var(--surface-3); border-bottom: 1px so
     ['host', function (it) { return it.host; }],
     ['port', function (it) { return it.port === null ? '' : it.port; }],
     ['status', function (it) { return it.status; }],
+    ['expiry_status', function (it) { return it.expiryStatus; }],
     ['starttls', function (it) { return it.startTLS; }],
     ['days_remaining', function (it) { return isNumber(it.days) ? it.days : ''; }],
     ['chain_days_remaining', function (it) { return isNumber(it.chainDays) ? it.chainDays : ''; }],
@@ -2057,6 +2410,14 @@ tr.detail > td { padding: 0; background: var(--surface-3); border-bottom: 1px so
     ['dns_names', function (it) { return it.dnsNames.join(' '); }],
     ['tls_version', function (it) { return it.tls; }],
     ['cipher_suite', function (it) { return it.cipher; }],
+    ['key_exchange', function (it) { return it.kex; }],
+    ['post_quantum', function (it) { return it.pq === null ? '' : String(it.pq); }],
+    ['pq_fallback', function (it) { return it.pq === null ? '' : String(it.pqFallback); }],
+    ['p256_ca', function (it) { return it.p256 === null ? '' : String(it.p256); }],
+    ['p256_ca_subject', function (it) { return it.p256Subject; }],
+    ['chain', function (it) {
+      return it.chain.map(function (c) { return c.role + ': ' + c.subject + ' (' + c.key + ')'; }).join(' | ');
+    }],
     ['checked_at', function (it) { return it.checkedAt ? it.checkedAt.toISOString() : ''; }],
     ['duration_ms', function (it) { return isNumber(it.duration) ? it.duration : ''; }],
     ['attempts', function (it) { return isNumber(it.attempts) ? it.attempts : ''; }],

@@ -32,9 +32,14 @@ type Result struct {
 	// handshake. Absent means implicit TLS. It is reported because the port
 	// alone does not say it: "mail.example.com:587" gets the negotiation
 	// inferred, and an operator reading the report should see which one.
-	StartTLS      StartTLS   `json:"starttls,omitempty"`
-	Status        Status     `json:"status"`
-	Valid         bool       `json:"valid"`
+	StartTLS StartTLS `json:"starttls,omitempty"`
+	Status   Status   `json:"status"`
+	Valid    bool     `json:"valid"`
+	// ExpiryStatus is the countdown verdict (warning or critical) that the
+	// opt-in P-256 policy replaced with invalid. A result carries one status,
+	// but such a host has two problems, and the alert and the alert history
+	// need the second one too. Absent in every other case.
+	ExpiryStatus  Status     `json:"expiry_status,omitempty"`
 	ExpiresAt     *time.Time `json:"expires_at,omitempty"`
 	IssuedAt      *time.Time `json:"issued_at,omitempty"`
 	DaysRemaining int        `json:"days_remaining"`
@@ -44,6 +49,20 @@ type Result struct {
 	DNSNames      []string   `json:"dns_names,omitempty"`
 	TLSVersion    string     `json:"tls_version,omitempty"`
 	CipherSuite   string     `json:"cipher_suite,omitempty"`
+	// KeyExchange is the key exchange the handshake settled on:
+	// "X25519MLKEM768", "X25519", "P-256"... or "RSA" for a TLS 1.2 RSA key
+	// exchange, which has no group at all.
+	KeyExchange string `json:"key_exchange,omitempty"`
+	// PostQuantum says whether that key exchange is built on ML-KEM, which
+	// protects a recorded session from being decrypted later by a quantum
+	// computer. It says nothing about the certificate. A pointer, so that
+	// false and "no handshake" stay apart.
+	PostQuantum *bool `json:"post_quantum,omitempty"`
+	// PQFallback marks a server that only completed the handshake once ML-KEM
+	// was withdrawn, twice in a row: it, or something in front of it, cannot
+	// take a post-quantum ClientHello. Browsers that offer ML-KEM, as Chrome
+	// does, may fail against it.
+	PQFallback bool `json:"pq_fallback,omitempty"`
 	// The chain fields appear together, and only when an intermediate the
 	// server sent expires BEFORE the leaf. That is the case worth a field:
 	// nothing in the leaf's own dates hints at it, and when the intermediate
@@ -51,6 +70,14 @@ type Result struct {
 	ChainExpiresAt     *time.Time `json:"chain_expires_at,omitempty"`
 	ChainDaysRemaining *int       `json:"chain_days_remaining,omitempty"`
 	ChainSubject       string     `json:"chain_subject,omitempty"`
+	// Chain lists every certificate of the chain with its key, leaf first.
+	Chain []ChainCert `json:"chain,omitempty"`
+	// P256CA is the Chrome P-256 rule: true when the chain goes through a CA
+	// whose key is ECDSA P-256 (see P256CADistrustAt). It is a pointer so that
+	// "checked, not affected" (false) and "nothing to check" (absent) stay
+	// apart in the JSON. P256CASubject names the CA when it is true.
+	P256CA        *bool  `json:"p256_ca,omitempty"`
+	P256CASubject string `json:"p256_ca_subject,omitempty"`
 	// MetadataInsecure marks that the certificate fields above came from a
 	// handshake WITHOUT verification (the golden-rule diagnostic pass), not
 	// from the verified connection. They are data to investigate the problem,
@@ -70,7 +97,14 @@ type Options struct {
 	RetryBackoff          time.Duration // base of the linear backoff (2s, 4s, ...)
 	AlertThresholdDays    int
 	CriticalThresholdDays int
-	Now                   func() time.Time // injectable in tests
+	// AlertP256CA turns a chain with an ECDSA P-256 CA key into a failure
+	// (status invalid, error_kind p256_ca). Off by default: the check is then
+	// reported but changes no status.
+	AlertP256CA bool
+	Now         func() time.Time // injectable in tests
+	// roots replaces the system trust store; tests only, so that a local
+	// server can pass verification.
+	roots *x509.CertPool
 }
 
 func (o Options) normalized() Options {
@@ -129,10 +163,14 @@ func CheckTarget(ctx context.Context, target Target, opts Options) Result {
 		CheckedAt: opts.Now().UTC(),
 	}
 
-	state, failed, attempts := handshake(ctx, target, opts)
-	res.Attempts = attempts
+	out := handshake(ctx, target, opts)
+	res.Attempts = out.attempts
 
-	if failed == nil {
+	if out.failed == nil {
+		state := out.state
+		if !out.pq {
+			state, res.PQFallback = settlePQ(ctx, target, opts, false, state)
+		}
 		res.applyCertificate(state, opts)
 		if res.Status == "" { // no certificate presented
 			res.Status = StatusError
@@ -144,6 +182,7 @@ func CheckTarget(ctx context.Context, target Target, opts Options) Result {
 		return res
 	}
 
+	failed := out.failed
 	res.Status = failed.class.status
 	res.ErrorKind = failed.class.kind
 	res.Error = failed.err.Error()
@@ -152,9 +191,10 @@ func CheckTarget(ctx context.Context, target Target, opts Options) Result {
 	// InsecureSkipVerify only to extract diagnostic metadata. The status stays
 	// expired/invalid — the reconnection never validates the domain.
 	if failed.class.certErr {
-		if state, err := insecureHandshake(ctx, target, opts); err == nil {
+		if state, fallback, err := insecureHandshake(ctx, target, opts, out.pq); err == nil {
 			res.applyMetadata(state, opts)
 			res.refineCertStatus(state, opts)
+			res.PQFallback = fallback
 			// Flag the provenance: this metadata was NOT verified.
 			res.MetadataInsecure = true
 		}
@@ -170,25 +210,52 @@ type handshakeFailure struct {
 	class failure
 }
 
+type handshakeOutcome struct {
+	state    tls.ConnectionState
+	failed   *handshakeFailure // nil on success
+	attempts int
+	// pq is whether the last handshake offered ML-KEM. It turns false after a
+	// handshake that offered it died the way an intolerant server makes it
+	// die (see pqIntolerance), and stays false for the attempts that follow.
+	pq bool
+}
+
 // handshake attempts the handshake with full verification, retrying transient
 // failures only, with a linear backoff.
-func handshake(ctx context.Context, target Target, opts Options) (tls.ConnectionState, *handshakeFailure, int) {
-	var (
-		state   tls.ConnectionState
-		last    *handshakeFailure
-		attempt int
-	)
+//
+// The first attempt offers the post-quantum key exchange, as Chrome does. If
+// the handshake dies mid-way, the next attempt goes without it. That attempt
+// is a different question rather than a repeat of the same one, so it happens
+// even when the retry budget is spent, and even after a failure that would
+// not be retried on its own (an alert). A host that is merely down costs no
+// more than before: a refused or unreachable connection never gets that far.
+func handshake(ctx context.Context, target Target, opts Options) handshakeOutcome {
+	out := handshakeOutcome{pq: true}
+	budget := opts.Retries
 
-	for attempt = 1; attempt <= opts.Retries; attempt++ {
-		st, err := dial(ctx, target, opts.Timeout, false)
+	for attempt := 1; attempt <= budget; attempt++ {
+		out.attempts = attempt
+		st, err := dial(ctx, target, opts, false, out.pq)
 		if err == nil {
-			return st, nil, attempt
+			out.state, out.failed = st, nil
+			return out
 		}
 		class := classify(err)
-		last = &handshakeFailure{err: err, class: class}
+		out.failed = &handshakeFailure{err: err, class: class}
 
-		if !class.retryable || attempt == opts.Retries || ctx.Err() != nil {
+		withdrawn := false
+		if out.pq && ctx.Err() == nil && pqIntolerance(err) {
+			out.pq, withdrawn = false, true
+			if attempt == budget {
+				budget++
+			}
+		}
+
+		if (!class.retryable && !withdrawn) || attempt == budget || ctx.Err() != nil {
 			break
+		}
+		if !class.retryable {
+			continue // an alert: nothing to wait out
 		}
 		wait := time.Duration(attempt) * opts.RetryBackoff
 		if wait > 0 {
@@ -196,23 +263,36 @@ func handshake(ctx context.Context, target Target, opts Options) (tls.Connection
 			select {
 			case <-ctx.Done():
 				t.Stop()
-				return state, last, attempt
+				return out
 			case <-t.C:
 			}
 		}
 	}
-	if attempt > opts.Retries {
-		attempt = opts.Retries
+	return out
+}
+
+// insecureHandshake is the diagnostic reconnection of the golden rule. pq says
+// whether the verified attempts still offered ML-KEM when they stopped; when
+// they did not, the same question is settled here, so the report can tell an
+// intolerant server even on a site whose certificate is broken.
+func insecureHandshake(ctx context.Context, target Target, opts Options, pq bool) (tls.ConnectionState, bool, error) {
+	if pq {
+		st, err := dial(ctx, target, opts, true, true)
+		return st, false, err
 	}
-	return state, last, attempt
+	classic, err := dial(ctx, target, opts, true, false)
+	if err != nil {
+		return classic, false, err
+	}
+	st, fallback := settlePQ(ctx, target, opts, true, classic)
+	return st, fallback, nil
 }
 
-func insecureHandshake(ctx context.Context, target Target, opts Options) (tls.ConnectionState, error) {
-	return dial(ctx, target, opts.Timeout, true)
-}
-
-func dial(ctx context.Context, target Target, timeout time.Duration, insecure bool) (tls.ConnectionState, error) {
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+// dial connects, runs any STARTTLS dialogue and performs the TLS handshake.
+// pq offers the post-quantum key exchange (Go's default groups); without it
+// only the classical groups are offered.
+func dial(ctx context.Context, target Target, opts Options, insecure, pq bool) (tls.ConnectionState, error) {
+	ctx, cancel := context.WithTimeout(ctx, opts.Timeout)
 	defer cancel()
 
 	var dialer net.Dialer
@@ -238,15 +318,21 @@ func dial(ctx context.Context, target Target, timeout time.Duration, insecure bo
 		}
 	}
 
-	tlsConn := tls.Client(conn, &tls.Config{
+	config := &tls.Config{
 		ServerName:         target.Host,
+		RootCAs:            opts.roots,
 		InsecureSkipVerify: insecure, //nolint:gosec // diagnostic path only
 		// Monitoring has to see old servers; certificate validation is
 		// unchanged, this only widens the handshakes we accept.
-		MinVersion: tls.VersionTLS10,
-	})
+		MinVersion:   tls.VersionTLS10,
+		CipherSuites: legacyCipherSuites,
+	}
+	if !pq {
+		config.CurvePreferences = classicalGroups
+	}
+	tlsConn := tls.Client(conn, config)
 	if err := tlsConn.HandshakeContext(ctx); err != nil {
-		return tls.ConnectionState{}, err
+		return tls.ConnectionState{}, &handshakeError{err: err}
 	}
 	return tlsConn.ConnectionState(), nil
 }
@@ -273,6 +359,15 @@ func (r *Result) applyCertificate(state tls.ConnectionState, opts Options) {
 	default:
 		r.Status = StatusOK
 	}
+	r.applyP256Policy(opts)
+}
+
+// HasCountdown reports whether the expiry countdown still drives the alerts:
+// true for the statuses that passed verification, and for a P-256 failure
+// that replaced one of them. Without the second case an opted-in P-256 alert
+// would silence the 30/14/7/3/1-day reminders of a certificate about to expire.
+func (r Result) HasCountdown() bool {
+	return r.Status.Valid() || r.ExpiryStatus != ""
 }
 
 // EffectiveDaysRemaining is the deadline that actually matters: the leaf's,
@@ -307,7 +402,9 @@ func (r *Result) applyMetadata(state tls.ConnectionState, opts Options) {
 	if state.CipherSuite != 0 {
 		r.CipherSuite = tls.CipherSuiteName(state.CipherSuite)
 	}
+	r.applyKeyExchange(state)
 	r.applyChain(state, opts)
+	r.applyKeys(state)
 }
 
 // applyChain records the earliest expiry among the intermediates the server

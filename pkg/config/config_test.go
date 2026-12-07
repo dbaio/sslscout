@@ -274,3 +274,16 @@ func TestValidate(t *testing.T) {
 		t.Errorf("a valid SMTP configuration was rejected: %v", err)
 	}
 }
+
+func TestAlertP256CA(t *testing.T) {
+	if Default().AlertP256CA {
+		t.Error("the P-256 CA alert must be off by default: the check is informational")
+	}
+	cfg, _, err := Load(write(t, `{"alert_p256_ca": true}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.AlertP256CA {
+		t.Error("alert_p256_ca from the file was not loaded")
+	}
+}

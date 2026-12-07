@@ -479,3 +479,87 @@ func TestChainLineNamesTheIntermediate(t *testing.T) {
 		t.Errorf("the line %q should not lead with the leaf's deadline", got)
 	}
 }
+
+func TestP256LineNamesTheCA(t *testing.T) {
+	expires := time.Date(2027, 9, 1, 0, 0, 0, 0, time.UTC)
+	yes := true
+	r := checker.Result{
+		Domain:        "example.com:443",
+		Status:        checker.StatusInvalid,
+		ErrorKind:     checker.KindP256CA,
+		DaysRemaining: 200,
+		ExpiresAt:     &expires,
+		Subject:       "example.com",
+		P256CA:        &yes,
+		P256CASubject: "Example ECC CA",
+	}
+
+	cases := []struct {
+		lang i18n.Lang
+		want []string
+	}{
+		{i18n.EN, []string{"example.com:443", "P-256", "Example ECC CA", "2027-03-15", "Chrome"}},
+		{i18n.PtBR, []string{"example.com:443", "P-256", "Example ECC CA", "15/03/2027", "Chrome"}},
+	}
+	for _, c := range cases {
+		got := line(i18n.For(c.lang), r)
+		for _, want := range c.want {
+			if !strings.Contains(got, want) {
+				t.Errorf("%s: the line %q should mention %q", c.lang, got, want)
+			}
+		}
+	}
+
+	groups := BuildGroups(i18n.For(i18n.EN), []checker.Result{r})
+	if len(groups) != 1 || groups[0].Status != checker.StatusInvalid {
+		t.Fatalf("groups = %+v, want one invalid group", groups)
+	}
+}
+
+// TestP256LineAlsoNamesTheExpiry: one status, two problems. The alert leads
+// with the expiry, the nearer deadline, and still names the P-256 CA.
+func TestP256LineAlsoNamesTheExpiry(t *testing.T) {
+	expires := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+	yes := true
+	r := checker.Result{
+		Domain:        "example.com:443",
+		Status:        checker.StatusInvalid,
+		ExpiryStatus:  checker.StatusCritical,
+		ErrorKind:     checker.KindP256CA,
+		DaysRemaining: 4,
+		ExpiresAt:     &expires,
+		P256CA:        &yes,
+		P256CASubject: "Example ECC CA",
+	}
+
+	cases := []struct {
+		lang  i18n.Lang
+		first string // the expiry has to come before the CA
+		want  []string
+	}{
+		{i18n.EN, "expires in 4 days", []string{"2026-12-10", "Example ECC CA", "P-256", "2027-03-15"}},
+		{i18n.PtBR, "vence em 4 dias", []string{"10/12/2026", "Example ECC CA", "P-256", "15/03/2027"}},
+	}
+	for _, c := range cases {
+		got := line(i18n.For(c.lang), r)
+		for _, want := range append([]string{c.first}, c.want...) {
+			if !strings.Contains(got, want) {
+				t.Errorf("%s: the line %q should mention %q", c.lang, got, want)
+			}
+		}
+		if strings.Index(got, c.first) > strings.Index(got, "P-256") {
+			t.Errorf("%s: the line %q should lead with the expiry", c.lang, got)
+		}
+	}
+
+	// The chain variant names the intermediate that runs out, as usual.
+	chainExpires := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
+	chainDays := 3
+	r.ChainExpiresAt, r.ChainDaysRemaining, r.ChainSubject = &chainExpires, &chainDays, "Old Intermediate"
+	got := line(i18n.For(i18n.EN), r)
+	for _, want := range []string{"chain expires in 3 days", "Old Intermediate", "Example ECC CA"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the line %q should mention %q", got, want)
+		}
+	}
+}

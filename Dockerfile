@@ -1,7 +1,7 @@
 # ---------------------------------------------------------------------------
 # Stage 1 — build
 # ---------------------------------------------------------------------------
-FROM golang:1.23-alpine AS builder
+FROM golang:1.27-alpine AS builder
 
 ARG VERSION=dev
 
@@ -33,7 +33,7 @@ RUN apk add --no-cache ca-certificates tzdata \
 WORKDIR /app
 
 COPY --from=builder /out/sslscout /usr/local/bin/sslscout
-COPY public/index.html /app/public/index.html
+COPY public/index.html public/faq.html /app/public/
 
 # The report and the alert history are written at run time; both directories
 # have to be writable by the non-root user. They are kept apart because only

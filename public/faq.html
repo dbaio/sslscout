@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>SSLScout — Frequently asked questions</title>
+<script>
+/* Same theme as the dashboard, applied before the first paint. */
+(function () {
+  try {
+    var t = window.localStorage.getItem('sslscout.theme');
+    if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t);
+  } catch (e) { /* ignore */ }
+})();
+</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%232563eb' d='M12 1 3 4.5V11c0 5.6 3.8 10.4 9 12 5.2-1.6 9-6.4 9-12V4.5L12 1Z'/%3E%3Cpath fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' d='m8.3 12 2.6 2.6 4.8-5.4'/%3E%3C/svg%3E">
+<style>
+/* ------------------------------------------------------------------ *
+ * SSLScout — frequently asked questions: one page for every topic the
+ * dashboard links to ("Learn more"), in English and Portuguese.
+ * Self-contained like the dashboard: no CDN, no fonts, no requests.
+ * The tokens are a subset of the dashboard's, so both look alike.
+ * ------------------------------------------------------------------ */
+:root {
+  color-scheme: light;
+  --bg: #f4f6f9;
+  --surface: #ffffff;
+  --surface-2: #f2f4f7;
+  --surface-3: #e9edf2;
+  --border: #dde2e9;
+  --border-strong: #c2cad4;
+  --text: #12161c;
+  --text-2: #4d5765;
+  --text-3: #6f7a89;
+  --accent: #1d4ed8;
+  --focus: #1d4ed8;
+  --shadow: 0 1px 2px rgba(16, 22, 32, .06), 0 4px 14px rgba(16, 22, 32, .05);
+  --ok-bg: #e3f6ea;       --ok-fg: #0d5c34;       --ok-color: #16a34a;
+  --warning-bg: #fdf1d8;  --warning-fg: #7a4a05;  --warning-color: #d97706;
+  --critical-bg: #fde9dd; --critical-fg: #8a300f; --critical-color: #ea580c;
+  --total-color: #2563eb;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0d1117;
+    --surface: #151b23;
+    --surface-2: #1b222c;
+    --surface-3: #222b36;
+    --border: #2a323d;
+    --border-strong: #3d4756;
+    --text: #e8eef5;
+    --text-2: #a9b6c4;
+    --text-3: #8b98a7;
+    --accent: #6ea8fe;
+    --focus: #7cb2ff;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 6px 18px rgba(0, 0, 0, .28);
+    --ok-bg: #12351f;       --ok-fg: #86e5ad;       --ok-color: #34d17c;
+    --warning-bg: #3a2b0c;  --warning-fg: #f6cd6f;  --warning-color: #f0ad2a;
+    --critical-bg: #40230f; --critical-fg: #ffb48a; --critical-color: #fb7f3f;
+    --total-color: #6ea8fe;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0d1117;
+  --surface: #151b23;
+  --surface-2: #1b222c;
+  --surface-3: #222b36;
+  --border: #2a323d;
+  --border-strong: #3d4756;
+  --text: #e8eef5;
+  --text-2: #a9b6c4;
+  --text-3: #8b98a7;
+  --accent: #6ea8fe;
+  --focus: #7cb2ff;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 6px 18px rgba(0, 0, 0, .28);
+  --ok-bg: #12351f;       --ok-fg: #86e5ad;       --ok-color: #34d17c;
+  --warning-bg: #3a2b0c;  --warning-fg: #f6cd6f;  --warning-color: #f0ad2a;
+  --critical-bg: #40230f; --critical-fg: #ffb48a; --critical-color: #fb7f3f;
+  --total-color: #6ea8fe;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 15.5px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+a { color: var(--accent); }
+code, pre {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: .88em;
+}
+code {
+  background: var(--surface-3); border: 1px solid var(--border);
+  border-radius: 5px; padding: 1px 5px;
+}
+pre {
+  background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 10px 13px; overflow-x: auto; line-height: 1.5;
+}
+pre code { background: none; border: 0; padding: 0; font-size: inherit; }
+
+.topbar { background: var(--surface); border-bottom: 1px solid var(--border); }
+.topbar-inner {
+  max-width: 820px; margin: 0 auto; padding: 12px 20px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; letter-spacing: -.02em; }
+.brand svg { color: var(--total-color); flex: none; }
+.nav { display: flex; align-items: center; gap: 14px; font-size: 13.5px; flex-wrap: wrap; }
+.nav a { text-decoration: none; }
+.nav a:hover { text-decoration: underline; }
+.nav a[aria-current="true"] { color: var(--text); font-weight: 650; text-decoration: none; cursor: default; }
+.nav .sep { color: var(--border-strong); }
+
+main { max-width: 820px; margin: 0 auto; padding: 28px 20px 40px; }
+article > * + * { margin-top: 0; }
+h1 { font-size: 28px; line-height: 1.25; letter-spacing: -.02em; margin: 0 0 10px; font-weight: 700; text-wrap: balance; }
+h2 {
+  font-size: 18px; letter-spacing: -.01em; margin: 34px 0 10px; font-weight: 650;
+  padding-top: 18px; border-top: 1px solid var(--border);
+}
+p, ul, ol { margin: 0 0 12px; }
+li + li { margin-top: 5px; }
+.lead { font-size: 17px; color: var(--text-2); max-width: 68ch; }
+
+.facts {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px;
+  margin: 22px 0 6px; padding: 0; list-style: none;
+}
+.facts li {
+  margin: 0; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; padding: 12px 14px; box-shadow: var(--shadow);
+}
+.facts .label {
+  display: block; font-size: 11.5px; font-weight: 650; text-transform: uppercase;
+  letter-spacing: .045em; color: var(--text-3);
+}
+.facts .value { display: block; font-size: 16px; font-weight: 650; margin-top: 2px; }
+
+blockquote {
+  margin: 0 0 12px; padding: 10px 14px; border-left: 3px solid var(--border-strong);
+  background: var(--surface); border-radius: 0 8px 8px 0; color: var(--text-2);
+}
+blockquote p { margin: 0; }
+blockquote cite { display: block; margin-top: 6px; font-size: 13px; font-style: normal; color: var(--text-3); }
+
+.badge {
+  display: inline-flex; align-items: center; gap: 5px; vertical-align: 1px;
+  padding: 1px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 650; white-space: nowrap;
+}
+.badge svg { width: 13px; height: 13px; flex: none; }
+.badge.pq {
+  background: var(--ok-bg); color: var(--ok-fg);
+  border: 1px solid color-mix(in srgb, var(--ok-color) 35%, transparent);
+}
+.badge.fallback {
+  background: var(--warning-bg); color: var(--warning-fg);
+  border: 1px solid color-mix(in srgb, var(--warning-color) 35%, transparent);
+}
+.plain-no { font-size: 13.5px; color: var(--text-3); }
+.badge.yes {
+  background: var(--critical-bg); color: var(--critical-fg);
+  border: 1px solid color-mix(in srgb, var(--critical-color) 35%, transparent);
+}
+.badge.no {
+  background: var(--ok-bg); color: var(--ok-fg);
+  border: 1px solid color-mix(in srgb, var(--ok-color) 35%, transparent);
+}
+
+/* ---------- FAQ layout ---------- */
+.toc {
+  margin: 22px 0 8px; padding: 14px 18px; background: var(--surface);
+  border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow);
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 6px 28px;
+}
+.toc h2 { margin: 0 0 4px; padding: 0; border: 0; font-size: 13px; text-transform: uppercase; letter-spacing: .045em; color: var(--text-3); }
+.toc ul { margin: 0; padding-left: 18px; font-size: 14.5px; }
+.toc li + li { margin-top: 3px; }
+.topic { margin-top: 38px; }
+.topic > h2 {
+  font-size: 21px; margin: 0 0 6px; padding-top: 20px; border-top: 2px solid var(--border-strong);
+}
+.topic > .intro { color: var(--text-2); }
+h3.q {
+  font-size: 16.5px; font-weight: 650; letter-spacing: -.005em; margin: 26px 0 8px;
+  scroll-margin-top: 16px;
+}
+.topic > h2 { scroll-margin-top: 16px; }
+h3.q:target, .topic > h2:target { color: var(--accent); }
+.top-link { font-size: 13px; }
+
+/* The two halves of a connection, side by side. */
+.parts {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px;
+  margin: 14px 0 16px;
+}
+.part {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+  padding: 14px 16px; box-shadow: var(--shadow); font-size: 14.5px;
+}
+.part.covered { border-color: color-mix(in srgb, var(--ok-color) 55%, var(--border)); }
+.part .part-title { margin: 0 0 6px; font-size: 15.5px; font-weight: 650; }
+.part p { margin: 0 0 8px; color: var(--text-2); }
+.part .verdict { margin: 0; font-size: 13px; font-weight: 650; }
+.part.covered .verdict { color: var(--ok-fg); }
+.part.uncovered .verdict { color: var(--text-3); }
+
+.callout {
+  background: var(--warning-bg); color: var(--warning-fg);
+  border: 1px solid color-mix(in srgb, var(--warning-color) 40%, transparent);
+  border-radius: 10px; padding: 11px 14px; margin: 0 0 14px; font-size: 14.5px;
+}
+.callout p { margin: 0; }
+
+.source {
+  margin-top: 34px; padding: 14px 16px; background: var(--surface);
+  border: 1px solid var(--border); border-radius: 12px; font-size: 14px;
+}
+.source h2 { margin: 0 0 6px; padding: 0; border: 0; font-size: 15px; }
+.source p { margin: 0 0 4px; }
+.muted { color: var(--text-3); font-size: 13.5px; }
+
+@media (max-width: 560px) {
+  h1 { font-size: 23px; }
+  .lead { font-size: 16px; }
+  .facts { grid-template-columns: 1fr 1fr; }
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <path d="M12 21.6s7.6-3.9 7.6-9.6V5.2L12 2.4 4.4 5.2v6.8c0 5.7 7.6 9.6 7.6 9.6Z"/>
+        <path d="m8.8 11.9 2.3 2.3 4.1-4.6"/>
+      </svg>
+      SSLScout
+    </div>
+    <nav class="nav" aria-label="Page">
+      <a href="./" id="back" data-text-en="← Back to the dashboard" data-text-pt-BR="← Voltar ao dashboard">← Back to the dashboard</a>
+      <span class="sep" aria-hidden="true">·</span>
+      <a href="?lang=en" hreflang="en" lang="en" data-lang-link="en">English</a>
+      <a href="?lang=pt-BR" hreflang="pt-BR" lang="pt-BR" data-lang-link="pt-BR">Português (Brasil)</a>
+    </nav>
+  </div>
+</header>
+
+<main id="content">
+
+<!-- ================================================================ -->
+<!-- English                                                          -->
+<!-- ================================================================ -->
+<article lang="en" data-lang="en">
+  <h1 data-anchor="top">Frequently asked questions</h1>
+  <p class="lead">
+    How SSLScout judges each site, what the dashboard columns mean, and what to
+    do about them. The dashboard's “Learn more” links land on the matching
+    question.
+  </p>
+
+  <nav class="toc" aria-label="Questions">
+    <div>
+      <h2>Chrome and P-256 CA keys</h2>
+      <ul>
+        <li><a href="#p256-announced">What did Google announce?</a></li>
+        <li><a href="#p256-scope">Which certificates are affected?</a></li>
+        <li><a href="#p256-how">How does SSLScout decide a site is vulnerable?</a></li>
+        <li><a href="#p256-fix">What do I do about a vulnerable site?</a></li>
+        <li><a href="#p256-alerts">Can I get alerts for it?</a></li>
+        <li><a href="#p256-unknowns">What does the announcement leave out?</a></li>
+      </ul>
+    </div>
+    <div>
+      <h2>Post-quantum</h2>
+      <ul>
+        <li><a href="#pq-what">What does the Post-quantum column measure?</a></li>
+        <li><a href="#pq-protects">What does “Traffic protected” protect?</a></li>
+        <li><a href="#pq-limits">Why only the traffic, and not the certificate?</a></li>
+        <li><a href="#pq-incompatible">What does “Incompatible” mean?</a></li>
+        <li><a href="#pq-enable">How do I turn it on for a server?</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <!-- ============================================================ -->
+  <section class="topic">
+    <h2 data-anchor="p256">Chrome and P-256 CA keys</h2>
+    <p class="intro">
+      The <strong>P-256 CA</strong> column: Chrome intends to stop trusting
+      certification authorities whose key is ECDSA P-256 from
+      <strong>March 15, 2027</strong>.
+    </p>
+
+    <h3 class="q" data-anchor="p256-announced">What did Google announce?</h3>
+    <p>On December 3, 2026 the Chrome Security Team wrote:</p>
+    <blockquote>
+      <p>“As of March 15, 2027, Chrome intends to stop trusting Certification
+      Authority (CA) keys using ECDSA P-256 (secp256r1).”</p>
+      <cite>— Keeping HTTPS connections safe in Chrome, Google</cite>
+    </blockquote>
+    <p>
+      After that date, people visiting a site whose certificate chains to a CA
+      with such a key get a full-page warning instead of the site. Google
+      presents the change as part of speeding up the web's move to
+      post-quantum cryptography.
+    </p>
+
+    <h3 class="q" data-anchor="p256-scope">Which certificates are affected?</h3>
+    <ul>
+      <li>
+        <strong>CA keys.</strong> The intermediate that signed your certificate
+        and the CAs above it. Google's post does not separate intermediates
+        from roots, so SSLScout checks both.
+      </li>
+      <li>
+        <strong>Not your own key.</strong> A site certificate with a P-256 key
+        issued by a P-384 or RSA CA is not affected. Google still asks
+        operators to move server keys off P-256, and the dashboard points it
+        out in the chain listing.
+      </li>
+      <li><strong>Not RSA or P-384.</strong> The rule names ECDSA P-256 and nothing else.</li>
+    </ul>
+
+    <h3 class="q" data-anchor="p256-how">How does SSLScout decide a site is vulnerable?</h3>
+    <p>
+      The column shows <span class="badge yes">Vulnerable</span> or
+      <span class="badge no">Not vulnerable</span>; a dash means there was no
+      certificate to look at. Opening a row lists the whole chain with the key
+      of each certificate, and names the CA when one is the problem.
+    </p>
+    <ul>
+      <li>
+        After a successful handshake, SSLScout reads the paths its verifier
+        built, each ending at a root from the local trust store. A site is
+        vulnerable when <em>every</em> path goes through a CA with an ECDSA
+        P-256 key. The intermediate that signed your certificate is in every
+        path, so a P-256 issuer always counts. A P-256 cross-sign next to
+        another path does not, because a browser that rejects it can still use
+        the other.
+      </li>
+      <li>
+        When verification fails, SSLScout falls back to the certificates the
+        server sent, and the dashboard marks that data as unverified.
+      </li>
+      <li>
+        Chrome builds paths against its own root store, SSLScout against the
+        one of the machine it runs on. They usually agree; with an unusual
+        cross-signed chain, confirm the result in Chrome itself.
+      </li>
+    </ul>
+
+    <h3 class="q" data-anchor="p256-fix">What do I do about a vulnerable site?</h3>
+    <ol>
+      <li>
+        <strong>Replace the certificate before March 15, 2027</strong> with one
+        issued by a CA that does not use a P-256 key. Google suggests, ideally,
+        a CNSA 1.0 compliant CA (ECDSA P-384, or RSA with 3072 bits or more).
+        If a hosting provider or CDN manages the certificate, ask which chain
+        they will serve.
+      </li>
+      <li><strong>Move your own server key off P-256</strong>, for example to P-384, as Google also recommends.</li>
+      <li>
+        Google also recommends the hybrid post-quantum key exchange
+        <code>X25519MLKEM768</code>, a separate change: see
+        <a href="#pq-enable">how to turn it on</a>.
+      </li>
+    </ol>
+    <p>Run SSLScout again afterwards: the column should read <span class="badge no">Not vulnerable</span>.</p>
+
+    <h3 class="q" data-anchor="p256-alerts">Can I get alerts for it?</h3>
+    <p>
+      By default SSLScout only <strong>reports</strong> the result: the chain
+      still works today, so the status stays as it was and no alert is sent.
+      To treat an affected chain as a failure:
+    </p>
+    <pre><code>sslscout -alert-p256-ca</code></pre>
+    <p>or, in <code>config.json</code>, <code>"alert_p256_ca": true</code>.</p>
+    <p>
+      An affected site then gets status <code>invalid</code> and
+      <code>error_kind</code> <code>p256_ca</code>. It is sent through Slack,
+      Teams and e-mail like any invalid certificate, and trips
+      <code>-fail-on invalid</code> or any lower level. A site that is already
+      <code>expired</code> or <code>invalid</code> for another reason keeps
+      that status. If the certificate is also about to expire, the alert leads
+      with the expiry, the dashboard keeps the countdown with a note such as
+      <em>expiry: Critical</em>, and the 30/14/7/3/1-day reminders keep firing.
+    </p>
+    <p>
+      In <code>report.json</code>: <code>p256_ca</code> (<code>true</code> or
+      <code>false</code>, absent without a certificate),
+      <code>p256_ca_subject</code> and <code>chain</code>.
+    </p>
+
+    <h3 class="q" data-anchor="p256-unknowns">What does the announcement leave out?</h3>
+    <p>
+      Which Chrome versions and platforms will enforce the rule, whether
+      visitors can click through the warning, and whether roots and
+      intermediates are treated differently. Announced dates can also move;
+      SSLScout keeps the date in one place (<code>checker.P256CADistrustAt</code>,
+      and its twin in the dashboard).
+    </p>
+  </section>
+
+  <!-- ============================================================ -->
+  <section class="topic">
+    <h2 data-anchor="pq">Post-quantum</h2>
+    <p class="intro">
+      The <strong>Post-quantum</strong> column: whether the connection uses a
+      post-quantum key exchange. It protects the traffic, not the certificate.
+    </p>
+
+    <h3 class="q" data-anchor="pq-what">What does the Post-quantum column measure?</h3>
+    <p>Every TLS connection does two separate jobs, with separate cryptography:</p>
+    <div class="parts">
+      <section class="part covered">
+        <h4 class="part-title">Key exchange</h4>
+        <p>
+          Creates the secret key that encrypts everything sent over the
+          connection, a new one each time. A post-quantum version exists and
+          is in use: <code>X25519MLKEM768</code>.
+        </p>
+        <p class="verdict">What the column measures.</p>
+      </section>
+      <section class="part uncovered">
+        <h4 class="part-title">Certificate</h4>
+        <p>
+          Proves the site is who it claims to be. Today it is always RSA or
+          ECDSA: there are no post-quantum certificates on the public web yet.
+        </p>
+        <p class="verdict">Classical on every site, so not measured.</p>
+      </section>
+    </div>
+    <p>
+      The column shows <span class="badge pq"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21.6s7.6-3.9 7.6-9.6V5.2L12 2.4 4.4 5.2v6.8c0 5.7 7.6 9.6 7.6 9.6Z"/><path d="m8.8 11.9 2.3 2.3 4.1-4.6"/></svg>Traffic protected</span>,
+      <span class="plain-no">No</span> or
+      <span class="badge fallback"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5 2.5 20h19L12 3.5Z"/><path d="M12 10v4.5"/><path d="M12 17.4v.1"/></svg>Incompatible</span>; a dash means
+      there was no handshake. SSLScout offers <code>X25519MLKEM768</code>
+      first, as Chrome does, and records what the server picked. Only TLS 1.3
+      has a post-quantum key exchange, so a TLS 1.2 site always shows
+      <span class="plain-no">No</span>. Classical is still the norm: the column
+      changes no status and sends no alert.
+    </p>
+    <p>
+      In <code>report.json</code>: <code>key_exchange</code> (e.g.
+      <code>X25519MLKEM768</code>, <code>X25519</code>, or <code>RSA</code> for
+      a TLS 1.2 RSA key exchange), <code>post_quantum</code> and
+      <code>pq_fallback</code>.
+    </p>
+
+    <h3 class="q" data-anchor="pq-protects">What does “Traffic protected” protect?</h3>
+    <p>
+      Someone who records encrypted traffic today (a network operator, a
+      government, anyone on the path) can keep it for years. Once a large
+      enough quantum computer exists, a classical key exchange (X25519, P-256,
+      RSA) can be broken and the recording decrypted: “harvest now, decrypt
+      later”.
+    </p>
+    <p>
+      <code>X25519MLKEM768</code> stops that. It is a hybrid of the classical
+      X25519 and ML-KEM, the post-quantum algorithm NIST standardized as
+      FIPS 203. The session key stays safe as long as either one holds, so it
+      is no weaker than what it replaces.
+    </p>
+
+    <h3 class="q" data-anchor="pq-limits">Why only the traffic, and not the certificate?</h3>
+    <div class="callout"><p>
+      <strong>A site with <em>Traffic protected</em> is not fully quantum-proof.</strong>
+      Its certificate still uses RSA or ECDSA, which a large quantum computer
+      could break.
+    </p></div>
+    <ul>
+      <li>
+        <strong>What remains exposed.</strong> With the certificate's key
+        broken, an attacker could, in theory, forge the site's identity and
+        impersonate it.
+      </li>
+      <li>
+        <strong>Why that matters less today.</strong> Impersonation is an
+        active, real-time attack: it only works while the attacker holds the
+        quantum computer, during the connection. A connection that already
+        happened cannot be fooled after the fact. Recording, on the other hand,
+        happens now and pays off later.
+      </li>
+      <li>
+        <strong>Why the key exchange came first.</strong> It closes the risk
+        that is already running. Certificates can be replaced before a quantum
+        computer exists, and they are renewed every few months anyway.
+      </li>
+      <li>
+        <strong>Why there is nothing to do yet.</strong> Post-quantum
+        certificates (ML-DSA signatures, Merkle Tree Certificates) are still
+        being prepared by certification authorities and browsers. Switching
+        the certificate will be a change of its own.
+      </li>
+    </ul>
+
+    <h3 class="q" data-anchor="pq-incompatible">What does “Incompatible” mean?</h3>
+    <p>
+      Offering ML-KEM makes the first handshake message about a kilobyte
+      larger, so it no longer fits in one packet. Some servers, load balancers
+      and firewalls cannot take that: they drop the connection or answer with
+      an error. SSLScout then tries without ML-KEM, and once more with it to
+      rule out a blip. A site that only answers without it is marked
+      <span class="badge fallback"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5 2.5 20h19L12 3.5Z"/><path d="M12 10v4.5"/><path d="M12 17.4v.1"/></svg>Incompatible</span>, and the rest of
+      its row comes from the classical handshake.
+    </p>
+    <p>
+      Browsers that offer ML-KEM, as Chrome does, may fail on such a site. The
+      fix is on the server side: update whatever terminates TLS, or the device
+      in front of it.
+    </p>
+
+    <h3 class="q" data-anchor="pq-enable">How do I turn it on for a server?</h3>
+    <ul>
+      <li>
+        Usually it is enough to update the TLS library. Go 1.24 or newer and
+        OpenSSL 3.5 or newer offer <code>X25519MLKEM768</code> by default;
+        nginx and Apache get it from the OpenSSL they were built with.
+      </li>
+      <li>
+        When a CDN or load balancer terminates TLS, that is where it has to be
+        supported, not on the server behind it.
+      </li>
+    </ul>
+    <p>Run SSLScout again afterwards: the column should read <span class="badge pq"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21.6s7.6-3.9 7.6-9.6V5.2L12 2.4 4.4 5.2v6.8c0 5.7 7.6 9.6 7.6 9.6Z"/><path d="m8.8 11.9 2.3 2.3 4.1-4.6"/></svg>Traffic protected</span>.</p>
+  </section>
+
+  <section class="source" aria-labelledby="source-en">
+    <h2 id="source-en">Sources</h2>
+    <p>
+      Chrome Security Team,
+      <a href="https://blog.google/security/keeping-https-connections-safe-in-chrome/" rel="noopener noreferrer">“Keeping HTTPS connections safe in Chrome”</a>,
+      Google, December 3, 2026. Quotes are from this post.
+    </p>
+    <p>
+      NIST, <a href="https://csrc.nist.gov/pubs/fips/203/final" rel="noopener noreferrer">FIPS 203, Module-Lattice-Based Key-Encapsulation Mechanism Standard</a> (ML-KEM).
+    </p>
+    <p>
+      The Go project, <a href="https://go.dev/doc/godebug" rel="noopener noreferrer">“Go, Backwards Compatibility, and GODEBUG”</a>
+      (X25519MLKEM768 on by default since Go 1.24).
+    </p>
+    <p class="muted">Written for SSLScout on December 6, 2026. Everything outside quotation marks is SSLScout's summary.</p>
+  </section>
+</article>
+
+<!-- ================================================================ -->
+<!-- Português (Brasil)                                               -->
+<!-- ================================================================ -->
+<article lang="pt-BR" data-lang="pt-BR">
+  <h1 data-anchor="top">Perguntas frequentes</h1>
+  <p class="lead">
+    Como o SSLScout avalia cada site, o que as colunas do dashboard querem
+    dizer e o que fazer. Os links “Saiba mais” do dashboard levam direto à
+    pergunta certa.
+  </p>
+
+  <nav class="toc" aria-label="Perguntas">
+    <div>
+      <h2>O Chrome e as CAs com chave P-256</h2>
+      <ul>
+        <li><a href="#p256-announced">O que o Google anunciou?</a></li>
+        <li><a href="#p256-scope">Quais certificados são afetados?</a></li>
+        <li><a href="#p256-how">Como o SSLScout decide que um site está vulnerável?</a></li>
+        <li><a href="#p256-fix">O que fazer com um site vulnerável?</a></li>
+        <li><a href="#p256-alerts">Dá para receber alerta?</a></li>
+        <li><a href="#p256-unknowns">O que o anúncio não diz?</a></li>
+      </ul>
+    </div>
+    <div>
+      <h2>Pós-quântico</h2>
+      <ul>
+        <li><a href="#pq-what">O que a coluna Pós-quântico mede?</a></li>
+        <li><a href="#pq-protects">O que o “Tráfego protegido” protege?</a></li>
+        <li><a href="#pq-limits">Por que só o tráfego, e não o certificado?</a></li>
+        <li><a href="#pq-incompatible">O que quer dizer “Incompatível”?</a></li>
+        <li><a href="#pq-enable">Como ativar num servidor?</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <!-- ============================================================ -->
+  <section class="topic">
+    <h2 data-anchor="p256">O Chrome e as CAs com chave P-256</h2>
+    <p class="intro">
+      A coluna <strong>CA P-256</strong>: o Chrome pretende deixar de confiar
+      em autoridades certificadoras cuja chave seja ECDSA P-256 a partir de
+      <strong>15 de março de 2027</strong>.
+    </p>
+
+    <h3 class="q" data-anchor="p256-announced">O que o Google anunciou?</h3>
+    <p>Em 3 de dezembro de 2026, a equipe de segurança do Chrome escreveu:</p>
+    <blockquote>
+      <p>“As of March 15, 2027, Chrome intends to stop trusting Certification
+      Authority (CA) keys using ECDSA P-256 (secp256r1).”</p>
+      <cite>— Keeping HTTPS connections safe in Chrome, Google (em inglês)</cite>
+    </blockquote>
+    <p>
+      Ou seja: a partir de 15/03/2027, quem visitar um site cujo certificado
+      encadeia numa CA com essa chave vai ver um aviso de página inteira no
+      lugar do site. O Google apresenta a mudança como parte da aceleração da
+      migração da web para a criptografia pós-quântica.
+    </p>
+
+    <h3 class="q" data-anchor="p256-scope">Quais certificados são afetados?</h3>
+    <ul>
+      <li>
+        <strong>Chaves de CA.</strong> A intermediária que assinou o seu
+        certificado e as CAs acima dela. O post do Google não separa
+        intermediárias de raízes, então o SSLScout verifica as duas.
+      </li>
+      <li>
+        <strong>Não a chave do próprio site.</strong> Um certificado de site
+        com chave P-256 emitido por uma CA P-384 ou RSA não é afetado. Mesmo
+        assim, o Google pede que os operadores tirem as chaves dos servidores
+        do P-256, e o dashboard avisa disso na listagem da cadeia.
+      </li>
+      <li><strong>Não RSA nem P-384.</strong> A regra cita ECDSA P-256 e mais nada.</li>
+    </ul>
+
+    <h3 class="q" data-anchor="p256-how">Como o SSLScout decide que um site está vulnerável?</h3>
+    <p>
+      A coluna mostra <span class="badge yes">Vulnerável</span> ou
+      <span class="badge no">Não vulnerável</span>; um traço quer dizer que não
+      havia certificado para analisar. Ao abrir uma linha, aparece a cadeia
+      inteira com a chave de cada certificado, e o nome da CA quando é ela o
+      problema.
+    </p>
+    <ul>
+      <li>
+        Depois de um handshake bem-sucedido, o SSLScout lê os caminhos que o
+        verificador montou, cada um terminando numa raiz do repositório de
+        confiança local. Um site é vulnerável quando <em>todos</em> os
+        caminhos passam por uma CA com chave ECDSA P-256. A intermediária que
+        assinou o seu certificado está em todos, então uma emissora P-256
+        sempre conta. Uma assinatura cruzada P-256 ao lado de outro caminho não
+        conta, porque um navegador que a rejeite ainda pode usar o outro.
+      </li>
+      <li>
+        Quando a verificação falha, o SSLScout usa os certificados que o
+        servidor enviou, e o dashboard marca esses dados como não verificados.
+      </li>
+      <li>
+        O Chrome monta os caminhos com o repositório de raízes dele; o SSLScout,
+        com o da máquina onde roda. Os dois costumam concordar; com uma cadeia
+        de assinatura cruzada incomum, confirme no próprio Chrome.
+      </li>
+    </ul>
+
+    <h3 class="q" data-anchor="p256-fix">O que fazer com um site vulnerável?</h3>
+    <ol>
+      <li>
+        <strong>Troque o certificado antes de 15/03/2027</strong> por um
+        emitido por uma CA que não use chave P-256. O Google sugere, de
+        preferência, uma CA compatível com o CNSA 1.0 (ECDSA P-384, ou RSA com
+        3072 bits ou mais). Se um provedor de hospedagem ou CDN cuida do
+        certificado, pergunte qual cadeia ele vai servir.
+      </li>
+      <li><strong>Tire a chave do seu servidor do P-256</strong>, por exemplo para P-384, como o Google também recomenda.</li>
+      <li>
+        O Google também recomenda a troca de chaves híbrida pós-quântica
+        <code>X25519MLKEM768</code>, uma mudança à parte: veja
+        <a href="#pq-enable">como ativar</a>.
+      </li>
+    </ol>
+    <p>Depois, rode o SSLScout de novo: a coluna deve mostrar <span class="badge no">Não vulnerável</span>.</p>
+
+    <h3 class="q" data-anchor="p256-alerts">Dá para receber alerta?</h3>
+    <p>
+      Por padrão, o SSLScout só <strong>mostra</strong> o resultado: a cadeia
+      ainda funciona hoje, então o status não muda e nenhum alerta é enviado.
+      Para tratar uma cadeia afetada como falha:
+    </p>
+    <pre><code>sslscout -alert-p256-ca</code></pre>
+    <p>ou, no <code>config.json</code>, <code>"alert_p256_ca": true</code>.</p>
+    <p>
+      Um site afetado passa a ter status <code>invalid</code> e
+      <code>error_kind</code> <code>p256_ca</code>. Ele é enviado por Slack,
+      Teams e e-mail como qualquer certificado inválido, e dispara o
+      <code>-fail-on invalid</code> ou qualquer nível abaixo. Um site que já
+      está <code>expired</code> ou <code>invalid</code> por outro motivo mantém
+      esse status. Se o certificado também estiver para vencer, o alerta
+      começa pelo vencimento, o dashboard mantém a contagem com uma nota como
+      <em>prazo: Crítico</em>, e os lembretes de 30, 14, 7, 3 e 1 dia
+      continuam disparando.
+    </p>
+    <p>
+      No <code>report.json</code>: <code>p256_ca</code> (<code>true</code> ou
+      <code>false</code>, ausente sem certificado),
+      <code>p256_ca_subject</code> e <code>chain</code>.
+    </p>
+
+    <h3 class="q" data-anchor="p256-unknowns">O que o anúncio não diz?</h3>
+    <p>
+      Quais versões e plataformas do Chrome vão aplicar a regra, se o visitante
+      vai poder ignorar o aviso, e se raízes e intermediárias serão tratadas de
+      forma diferente. Datas anunciadas também podem mudar; o SSLScout guarda a
+      data num lugar só (<code>checker.P256CADistrustAt</code>, e a cópia dela
+      no dashboard).
+    </p>
+  </section>
+
+  <!-- ============================================================ -->
+  <section class="topic">
+    <h2 data-anchor="pq">Pós-quântico</h2>
+    <p class="intro">
+      A coluna <strong>Pós-quântico</strong>: se a conexão usa troca de chaves
+      pós-quântica. Ela protege o tráfego, não o certificado.
+    </p>
+
+    <h3 class="q" data-anchor="pq-what">O que a coluna Pós-quântico mede?</h3>
+    <p>Toda conexão TLS faz dois trabalhos diferentes, com criptografias diferentes:</p>
+    <div class="parts">
+      <section class="part covered">
+        <h4 class="part-title">Troca de chaves</h4>
+        <p>
+          Cria a chave secreta que cifra tudo o que passa pela conexão, uma
+          nova a cada vez. Já existe versão pós-quântica em uso:
+          <code>X25519MLKEM768</code>.
+        </p>
+        <p class="verdict">É o que a coluna mede.</p>
+      </section>
+      <section class="part uncovered">
+        <h4 class="part-title">Certificado</h4>
+        <p>
+          Prova que o site é quem diz ser. Hoje é sempre RSA ou ECDSA: ainda não
+          há certificados pós-quânticos na web pública.
+        </p>
+        <p class="verdict">Clássico em todos os sites, por isso não é medido.</p>
+      </section>
+    </div>
+    <p>
+      A coluna mostra <span class="badge pq"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21.6s7.6-3.9 7.6-9.6V5.2L12 2.4 4.4 5.2v6.8c0 5.7 7.6 9.6 7.6 9.6Z"/><path d="m8.8 11.9 2.3 2.3 4.1-4.6"/></svg>Tráfego protegido</span>,
+      <span class="plain-no">Não</span> ou
+      <span class="badge fallback"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5 2.5 20h19L12 3.5Z"/><path d="M12 10v4.5"/><path d="M12 17.4v.1"/></svg>Incompatível</span>; um traço quer
+      dizer que não houve handshake. O SSLScout oferece
+      <code>X25519MLKEM768</code> primeiro, como o Chrome, e registra o que o
+      servidor escolheu. Só o TLS 1.3 tem troca de chaves pós-quântica, então
+      um site em TLS 1.2 sempre aparece como <span class="plain-no">Não</span>.
+      O clássico ainda é a regra: a coluna não muda status nem envia alerta.
+    </p>
+    <p>
+      No <code>report.json</code>: <code>key_exchange</code> (por exemplo
+      <code>X25519MLKEM768</code>, <code>X25519</code>, ou <code>RSA</code>
+      para uma troca de chaves RSA no TLS 1.2), <code>post_quantum</code> e
+      <code>pq_fallback</code>.
+    </p>
+
+    <h3 class="q" data-anchor="pq-protects">O que o “Tráfego protegido” protege?</h3>
+    <p>
+      Quem grava tráfego cifrado hoje (um provedor, um governo, qualquer um no
+      caminho) pode guardá-lo por anos. Quando existir um computador quântico
+      grande o bastante, uma troca de chaves clássica (X25519, P-256, RSA) pode
+      ser quebrada e a gravação, decifrada. Em inglês isso se chama “harvest
+      now, decrypt later” (colha agora, decifre depois).
+    </p>
+    <p>
+      O <code>X25519MLKEM768</code> impede isso. Ele é híbrido: junta o X25519
+      clássico com o ML-KEM, o algoritmo pós-quântico que o NIST padronizou
+      como FIPS 203. A chave da sessão continua segura enquanto qualquer um dos
+      dois resistir, então ele não é mais fraco do que aquilo que substitui.
+    </p>
+
+    <h3 class="q" data-anchor="pq-limits">Por que só o tráfego, e não o certificado?</h3>
+    <div class="callout"><p>
+      <strong>Um site com <em>Tráfego protegido</em> não está totalmente blindado.</strong>
+      O certificado dele continua usando RSA ou ECDSA, que um computador
+      quântico grande conseguiria quebrar.
+    </p></div>
+    <ul>
+      <li>
+        <strong>O que continua exposto.</strong> Com a chave do certificado
+        quebrada, um atacante poderia, em tese, forjar a identidade do site e
+        se passar por ele.
+      </li>
+      <li>
+        <strong>Por que isso pesa menos hoje.</strong> Se passar pelo site é um
+        ataque ativo, em tempo real: só funciona enquanto o atacante tem o
+        computador quântico, durante a conexão. Uma conexão que já aconteceu
+        não pode ser enganada depois. A gravação, ao contrário, acontece agora
+        e rende mais tarde.
+      </li>
+      <li>
+        <strong>Por que a troca de chaves veio primeiro.</strong> Ela fecha o
+        risco que já está correndo. O certificado pode ser trocado antes de o
+        computador quântico existir, e ele já é renovado a cada poucos meses.
+      </li>
+      <li>
+        <strong>Por que ainda não há o que fazer.</strong> Os certificados
+        pós-quânticos (assinaturas ML-DSA, Merkle Tree Certificates) ainda
+        estão sendo preparados pelas autoridades certificadoras e pelos
+        navegadores. Trocar o certificado vai ser uma mudança à parte.
+      </li>
+    </ul>
+
+    <h3 class="q" data-anchor="pq-incompatible">O que quer dizer “Incompatível”?</h3>
+    <p>
+      Oferecer ML-KEM deixa a primeira mensagem do handshake cerca de um
+      kilobyte maior, e ela deixa de caber em um pacote. Alguns servidores,
+      balanceadores e firewalls não aguentam isso: derrubam a conexão ou
+      respondem com erro. O SSLScout então tenta sem ML-KEM, e mais uma vez
+      com ele, para descartar uma falha passageira. Um site que só responde
+      sem ML-KEM fica marcado como
+      <span class="badge fallback"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5 2.5 20h19L12 3.5Z"/><path d="M12 10v4.5"/><path d="M12 17.4v.1"/></svg>Incompatível</span>, e o resto da
+      linha vem do handshake clássico.
+    </p>
+    <p>
+      Navegadores que oferecem ML-KEM, como o Chrome, podem falhar num site
+      assim. A correção é do lado do servidor: atualizar o que termina o TLS,
+      ou o equipamento na frente dele.
+    </p>
+
+    <h3 class="q" data-anchor="pq-enable">Como ativar num servidor?</h3>
+    <ul>
+      <li>
+        Em geral basta atualizar a biblioteca TLS. Go 1.24 ou mais novo e
+        OpenSSL 3.5 ou mais novo oferecem <code>X25519MLKEM768</code> por
+        padrão; nginx e Apache herdam isso do OpenSSL com que foram compilados.
+      </li>
+      <li>
+        Quando um CDN ou balanceador termina o TLS, é ali que precisa haver
+        suporte, não no servidor atrás dele.
+      </li>
+    </ul>
+    <p>Depois, rode o SSLScout de novo: a coluna deve mostrar <span class="badge pq"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21.6s7.6-3.9 7.6-9.6V5.2L12 2.4 4.4 5.2v6.8c0 5.7 7.6 9.6 7.6 9.6Z"/><path d="m8.8 11.9 2.3 2.3 4.1-4.6"/></svg>Tráfego protegido</span>.</p>
+  </section>
+
+  <section class="source" aria-labelledby="source-pt">
+    <h2 id="source-pt">Fontes</h2>
+    <p>
+      Chrome Security Team,
+      <a href="https://blog.google/security/keeping-https-connections-safe-in-chrome/" rel="noopener noreferrer">“Keeping HTTPS connections safe in Chrome”</a>
+      (em inglês), Google, 3 de dezembro de 2026. As citações são desse post.
+    </p>
+    <p>
+      NIST, <a href="https://csrc.nist.gov/pubs/fips/203/final" rel="noopener noreferrer">FIPS 203, Module-Lattice-Based Key-Encapsulation Mechanism Standard</a> (ML-KEM, em inglês).
+    </p>
+    <p>
+      Projeto Go, <a href="https://go.dev/doc/godebug" rel="noopener noreferrer">“Go, Backwards Compatibility, and GODEBUG”</a>
+      (em inglês; X25519MLKEM768 ligado por padrão desde o Go 1.24).
+    </p>
+    <p class="muted">Escrito para o SSLScout em 6 de dezembro de 2026. O que está fora das aspas é resumo do SSLScout.</p>
+  </section>
+</article>
+
+</main>
+
+<script>
+/* Shows one language. Without JavaScript both stay visible, which is fine. */
+(function () {
+  'use strict';
+  var LANGS = ['en', 'pt-BR'];
+  var TITLES = {
+    en: 'SSLScout — Frequently asked questions',
+    'pt-BR': 'SSLScout — Perguntas frequentes'
+  };
+
+  function pick() {
+    // Same order as the dashboard: ?lang=, then the saved choice, then the
+    // browser. The dashboard always links here with ?lang=.
+    try {
+      var q = new URLSearchParams(window.location.search).get('lang');
+      if (LANGS.indexOf(q) !== -1) return q;
+    } catch (e) { /* ignore */ }
+    try {
+      var saved = window.localStorage.getItem('sslscout.lang');
+      if (LANGS.indexOf(saved) !== -1) return saved;
+    } catch (e) { /* ignore */ }
+    var prefs = navigator.languages || [navigator.language || ''];
+    for (var i = 0; i < prefs.length; i++) {
+      var base = String(prefs[i]).split('-')[0];
+      if (base === 'pt') return 'pt-BR';
+      if (base === 'en') return 'en';
+    }
+    return 'en';
+  }
+
+  var lang = pick();
+  document.documentElement.lang = lang;
+  document.title = TITLES[lang];
+
+  var articles = document.querySelectorAll('article[data-lang]');
+  for (var i = 0; i < articles.length; i++) {
+    articles[i].hidden = articles[i].getAttribute('data-lang') !== lang;
+  }
+
+  var links = document.querySelectorAll('[data-lang-link]');
+  for (var j = 0; j < links.length; j++) {
+    if (links[j].getAttribute('data-lang-link') === lang) links[j].setAttribute('aria-current', 'true');
+  }
+
+  var back = document.getElementById('back');
+  back.textContent = back.getAttribute('data-text-' + lang);
+  back.href = './?lang=' + encodeURIComponent(lang);
+
+  // Both languages carry the same anchors (#p256-fix, #pq-limits...), and an
+  // id must be unique, so only the article on show gets them. The dashboard
+  // links here as faq.html?lang=xx#anchor.
+  var shown = document.querySelector('article[data-lang="' + lang + '"]');
+  var anchors = shown.querySelectorAll('[data-anchor]');
+  for (var k = 0; k < anchors.length; k++) anchors[k].id = anchors[k].getAttribute('data-anchor');
+
+  // Switching language keeps the question on screen.
+  function keepHash() {
+    for (var m = 0; m < links.length; m++) {
+      links[m].href = '?lang=' + links[m].getAttribute('data-lang-link') + window.location.hash;
+    }
+  }
+  keepHash();
+  window.addEventListener('hashchange', keepHash);
+
+  // The ids did not exist when the browser looked for the fragment.
+  if (window.location.hash) {
+    var target = document.getElementById(decodeURIComponent(window.location.hash.slice(1)));
+    if (target) target.scrollIntoView();
+  }
+})();
+</script>
+</body>
+</html>

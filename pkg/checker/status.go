@@ -37,6 +37,10 @@ const (
 	KindNoCertificate    ErrorKind = "no_certificate"
 	KindProtocol         ErrorKind = "protocol"
 	KindOther            ErrorKind = "other"
+	// KindP256CA is never produced by a failed handshake: the chain verified,
+	// and the operator opted in to treating a CA with an ECDSA P-256 key as a
+	// failure (Options.AlertP256CA).
+	KindP256CA ErrorKind = "p256_ca"
 )
 
 // Severity orders the statuses from least to most serious. It is the same scale

@@ -87,6 +87,7 @@ services:
       # Serve the dashboard straight from the working tree, so editing it does
       # not require recreating the volume.
       - ./public/index.html:/usr/share/nginx/html/index.html:ro
+      - ./public/faq.html:/usr/share/nginx/html/faq.html:ro
       - ./examples/docker/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     security_opt:
       - no-new-privileges:true

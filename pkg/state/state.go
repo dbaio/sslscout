@@ -12,7 +12,9 @@
 // repeat of something already sent:
 //
 //   - a domain nobody has heard about yet always alerts;
-//   - a change of status always alerts (warning to critical, invalid to error);
+//   - a change of status always alerts (warning to critical, invalid to error),
+//     and so does a change of the expiry verdict kept under an opted-in P-256
+//     failure, which is a status in all but name;
 //   - a replaced certificate always alerts, because a renewal that is still
 //     wrong is news;
 //   - crossing a rung of the ladder (30, 14, 7, 3, 1 days) always alerts;
@@ -50,6 +52,10 @@ type Entry struct {
 	// Step is the rung the countdown had reached. Zero means "above the top
 	// rung", which is also what non-countdown statuses (error, invalid) store.
 	Step int `json:"step,omitempty"`
+	// Expiry mirrors checker.Result.ExpiryStatus: the warning/critical verdict
+	// hidden under an opted-in P-256 failure. Without it, a certificate going
+	// from warning to critical under that failure would change nothing here.
+	Expiry checker.Status `json:"expiry,omitempty"`
 	// ExpiresAt detects replacement: a different expiry date means a different
 	// certificate, and the alert about the old one no longer applies.
 	ExpiresAt  *time.Time `json:"expires_at,omitempty"`
@@ -119,6 +125,8 @@ func (s *State) shouldNotify(r checker.Result, now time.Time, repeatAfter time.D
 		return true
 	case prev.Status != r.Status:
 		return true
+	case prev.Expiry != r.ExpiryStatus:
+		return true
 	case !sameCertificate(prev.ExpiresAt, r.ExpiresAt):
 		return true
 	case descended(prev.Step, StepFor(r)):
@@ -141,6 +149,7 @@ func (s *State) Record(results []checker.Result, now time.Time) {
 		entry := Entry{
 			Status:     r.Status,
 			Step:       StepFor(r),
+			Expiry:     r.ExpiryStatus,
 			NotifiedAt: now.UTC(),
 		}
 		if r.ExpiresAt != nil {
@@ -175,9 +184,11 @@ func (s *State) Sync(results []checker.Result, now time.Time) {
 
 // StepFor returns the rung of the ladder a result sits on: the lowest step that
 // still covers its deadline. Zero means it is above the top rung, and is also
-// what the statuses with no countdown (error, invalid, expired) report.
+// what the statuses with no countdown (error, invalid, expired) report — except
+// an opted-in P-256 failure over a certificate that is also running out, whose
+// countdown keeps climbing down the ladder like any other.
 func StepFor(r checker.Result) int {
-	if !r.Status.Valid() {
+	if !r.HasCountdown() {
 		return 0
 	}
 	days := r.EffectiveDaysRemaining()

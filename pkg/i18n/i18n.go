@@ -171,6 +171,26 @@ func (p Printer) LineExpiringChain(domain string, days int, date, subject string
 	return fmt.Sprintf(p.c.lineExpiringChain, domain, p.Days(days), date, subject)
 }
 
+// LineP256CA describes a chain that goes through a CA with an ECDSA P-256 key,
+// which Chrome intends to stop trusting on date. It names the CA because the
+// fix is a certificate from a different CA, not a renewal from the same one.
+func (p Printer) LineP256CA(domain, subject, date string) string {
+	if subject == "" {
+		return fmt.Sprintf(p.c.lineP256CANoName, domain, date)
+	}
+	return fmt.Sprintf(p.c.lineP256CA, domain, subject, date)
+}
+
+// AndP256CA is the clause appended to an expiry line when the same chain also
+// goes through a CA with an ECDSA P-256 key. The expiry leads because it is the
+// nearer deadline; the CA follows so the alert still names both problems.
+func (p Printer) AndP256CA(subject, date string) string {
+	if subject == "" {
+		return fmt.Sprintf(p.c.andP256CANoName, date)
+	}
+	return fmt.Sprintf(p.c.andP256CA, subject, date)
+}
+
 // plural carries the two forms English and Portuguese need. A language with a
 // richer plural system would need a function here instead of two strings.
 type plural struct{ one, other string }
@@ -200,6 +220,13 @@ type catalog struct {
 	// variant) the subject of the intermediate that expires first.
 	lineExpiringChain       string
 	lineExpiringChainNoName string
+	// The P-256 lines take domain, the CA subject (except NoName) and the
+	// already formatted distrust date.
+	lineP256CA       string
+	lineP256CANoName string
+	// The "and" clauses take the CA subject (except NoName) and the date.
+	andP256CA       string
+	andP256CANoName string
 }
 
 var catalogs = map[Lang]catalog{
@@ -229,6 +256,7 @@ var catalogs = map[Lang]catalog{
 			"no_certificate":    "no certificate presented",
 			"protocol":          "protocol error",
 			"other":             "other",
+			"p256_ca":           "CA key is ECDSA P-256",
 		},
 		lineError:          "%s — check failed (%s): %s",
 		lineExpired:        "%s — expired %s ago, on %s",
@@ -240,6 +268,11 @@ var catalogs = map[Lang]catalog{
 
 		lineExpiringChain:       "%s — its certificate chain expires in %s, on %s (intermediate %q)",
 		lineExpiringChainNoName: "%s — its certificate chain expires in %s, on %s",
+
+		lineP256CA:       "%s — its chain goes through a CA with an ECDSA P-256 key (%q); Chrome intends to stop trusting it on %s",
+		lineP256CANoName: "%s — its chain goes through a CA with an ECDSA P-256 key; Chrome intends to stop trusting it on %s",
+		andP256CA:        "; and its chain goes through a CA with an ECDSA P-256 key (%q), which Chrome intends to stop trusting on %s",
+		andP256CANoName:  "; and its chain goes through a CA with an ECDSA P-256 key, which Chrome intends to stop trusting on %s",
 	},
 	PtBR: {
 		subject: plural{
@@ -267,6 +300,7 @@ var catalogs = map[Lang]catalog{
 			"no_certificate":    "nenhum certificado apresentado",
 			"protocol":          "erro de protocolo",
 			"other":             "outro",
+			"p256_ca":           "CA com chave ECDSA P-256",
 		},
 		lineError:          "%s — falha na checagem (%s): %s",
 		lineExpired:        "%s — expirado há %s, em %s",
@@ -278,5 +312,10 @@ var catalogs = map[Lang]catalog{
 
 		lineExpiringChain:       "%s — a cadeia de certificados vence em %s, em %s (intermediária %q)",
 		lineExpiringChainNoName: "%s — a cadeia de certificados vence em %s, em %s",
+
+		lineP256CA:       "%s — a cadeia passa por uma CA com chave ECDSA P-256 (%q); o Chrome pretende deixar de confiar nela em %s",
+		lineP256CANoName: "%s — a cadeia passa por uma CA com chave ECDSA P-256; o Chrome pretende deixar de confiar nela em %s",
+		andP256CA:        "; e a cadeia passa por uma CA com chave ECDSA P-256 (%q), na qual o Chrome pretende deixar de confiar em %s",
+		andP256CANoName:  "; e a cadeia passa por uma CA com chave ECDSA P-256, na qual o Chrome pretende deixar de confiar em %s",
 	},
 }

@@ -6,6 +6,7 @@
   "retries": 3,
   "state_file": "state.json",
   "repeat_hours": 24,
+  "alert_p256_ca": false,
   "language": "en",
   "dashboard_url": "",
   "slack_webhook_url": "",

@@ -45,6 +45,11 @@ type Config struct {
 	TimeoutSeconds        int `json:"timeout_seconds"`
 	Concurrency           int `json:"concurrency"`
 	Retries               int `json:"retries"`
+	// AlertP256CA makes a chain that goes through a CA with an ECDSA P-256 key
+	// count as a failure (status "invalid"), so it alerts and trips -fail-on.
+	// Off by default: the report and the dashboard still say whether each site
+	// is affected, but no status changes. See public/faq.html.
+	AlertP256CA bool `json:"alert_p256_ca"`
 	// Language selects the catalog used for the notification text: "en"
 	// (default) or "pt-BR". It does not affect the CLI output, which is always
 	// English, nor the dashboard, which picks its own language in the browser.

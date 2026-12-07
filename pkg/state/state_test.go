@@ -272,3 +272,71 @@ func TestLoadCorruptFileFailsOpen(t *testing.T) {
 		t.Error("with no history everything is announced again — noisy, never silent")
 	}
 }
+
+// p256 is a result the opted-in P-256 policy turned into invalid, over a
+// certificate whose own countdown said expiry.
+func p256(domain string, expiry checker.Status, days int, expires time.Time) checker.Result {
+	r := result(domain, checker.StatusInvalid, days, expires)
+	r.ErrorKind = checker.KindP256CA
+	r.ExpiryStatus = expiry
+	return r
+}
+
+// TestP256FailureKeepsTheExpiryReminders: the P-256 alert must not swallow the
+// countdown of a certificate that is also running out. Same ladder, same
+// status changes, as if the policy were off.
+func TestP256FailureKeepsTheExpiryReminders(t *testing.T) {
+	now := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
+	expires := now.Add(12 * 24 * time.Hour)
+
+	if got := StepFor(p256("a.test:443", checker.StatusCritical, 4, expires)); got != 7 {
+		t.Errorf("step = %d, want 7: the countdown still applies", got)
+	}
+	if got := StepFor(p256("a.test:443", "", 120, expires)); got != 0 {
+		t.Errorf("step = %d, want 0: nothing is running out", got)
+	}
+
+	cases := []struct {
+		name    string
+		first   checker.Result
+		second  checker.Result
+		wantOut bool
+	}{
+		{
+			name:    "crossing a rung gets through",
+			first:   p256("a.test:443", checker.StatusWarning, 12, expires),
+			second:  p256("a.test:443", checker.StatusWarning, 6, expires),
+			wantOut: true,
+		},
+		{
+			name:    "warning to critical underneath gets through",
+			first:   p256("a.test:443", checker.StatusWarning, 8, expires),
+			second:  p256("a.test:443", checker.StatusCritical, 8, expires),
+			wantOut: true,
+		},
+		{
+			name:    "starting to expire under an announced P-256 failure gets through",
+			first:   p256("a.test:443", "", 40, expires),
+			second:  p256("a.test:443", checker.StatusWarning, 12, expires),
+			wantOut: true,
+		},
+		{
+			name:    "nothing new stays quiet",
+			first:   p256("a.test:443", checker.StatusWarning, 12, expires),
+			second:  p256("a.test:443", checker.StatusWarning, 11, expires),
+			wantOut: false,
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			s := New()
+			s.Record([]checker.Result{c.first}, now)
+			// repeat_hours: 0 is the setting that would leave a swallowed
+			// countdown unannounced until the certificate expired.
+			got := s.Pending([]checker.Result{c.second}, now.Add(time.Hour), 0)
+			if (len(got) == 1) != c.wantOut {
+				t.Errorf("pending = %d result(s), want out=%v", len(got), c.wantOut)
+			}
+		})
+	}
+}

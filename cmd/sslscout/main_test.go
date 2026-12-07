@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dbaio/sslscout/pkg/checker"
 	"github.com/dbaio/sslscout/pkg/config"
 	"github.com/dbaio/sslscout/pkg/i18n"
 	"github.com/dbaio/sslscout/pkg/report"
@@ -91,6 +92,23 @@ func TestConfigurationPrecedence(t *testing.T) {
 				t.Errorf("dashboard_url = %q, want %q", cfg.Dashboard(), c.dashboard)
 			}
 		})
+	}
+}
+
+func TestAlertP256CAPrecedence(t *testing.T) {
+	file := config.Default()
+	file.AlertP256CA = true
+
+	cfg := file
+	applyFlags(&cfg, options{alertP256CA: false}, nil)
+	if !cfg.AlertP256CA {
+		t.Error("with no flag, the file's alert_p256_ca should hold")
+	}
+
+	cfg = file
+	applyFlags(&cfg, options{alertP256CA: false}, map[string]bool{"alert-p256-ca": true})
+	if cfg.AlertP256CA {
+		t.Error("-alert-p256-ca=false should win over the file")
 	}
 }
 
@@ -266,5 +284,33 @@ func TestRunFailOnNone(t *testing.T) {
 	}
 	if stdout.Len() != 0 {
 		t.Errorf("-quiet should silence the output: %q", stdout.String())
+	}
+}
+
+func TestDetailNamesThePostQuantumAnswer(t *testing.T) {
+	yes, no := true, false
+	cases := []struct {
+		name string
+		r    checker.Result
+		want string
+		not  string
+	}{
+		{"post-quantum", checker.Result{Status: checker.StatusOK, KeyExchange: "X25519MLKEM768", PostQuantum: &yes},
+			"; post-quantum key exchange (X25519MLKEM768)", ""},
+		{"incompatible", checker.Result{Status: checker.StatusOK, KeyExchange: "X25519", PostQuantum: &no, PQFallback: true},
+			"; fails the post-quantum handshake (connected with X25519)", "post-quantum key exchange"},
+		{"classical says nothing", checker.Result{Status: checker.StatusOK, KeyExchange: "X25519", PostQuantum: &no},
+			"", "quantum"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := detail(tc.r)
+			if tc.want != "" && !strings.Contains(got, tc.want) {
+				t.Errorf("detail = %q, want it to contain %q", got, tc.want)
+			}
+			if tc.not != "" && strings.Contains(got, tc.not) {
+				t.Errorf("detail = %q, should not contain %q", got, tc.not)
+			}
+		})
 	}
 }
